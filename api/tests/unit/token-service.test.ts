@@ -7,25 +7,25 @@ describe('JwtTokenService', () => {
 
   it('issues and verifies access and refresh token pairs', () => {
     const pair = tokenService.issueTokenPair({
-      userId: '11111111-1111-4111-8111-111111111111',
+      userId: 1,
       email: 'alice@enterprise.local',
       roles: ['ADMIN'],
       permissions: ['products:read', 'products:create'],
     });
 
     const access = tokenService.verifyAccessToken(pair.accessToken);
-    expect(access.sub).toBe('11111111-1111-4111-8111-111111111111');
+    expect(access.sub).toBe(1);
     expect(access.roles).toEqual(['ADMIN']);
     expect(access.permissions).toContain('products:create');
 
     const refresh = tokenService.verifyRefreshToken(pair.refreshToken);
-    expect(refresh.sub).toBe('11111111-1111-4111-8111-111111111111');
+    expect(refresh.sub).toBe(1);
     expect(refresh.familyId).toBeTruthy();
   });
 
   it('rejects refresh token passed as access token', () => {
     const pair = tokenService.issueTokenPair({
-      userId: '11111111-1111-4111-8111-111111111111',
+      userId: 1,
       email: 'alice@enterprise.local',
       roles: ['USER'],
       permissions: ['products:read'],

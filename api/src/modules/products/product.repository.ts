@@ -42,12 +42,12 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
     return this.manager(tx).getRepository(ProductVariantEntity);
   }
 
-  async categoryExists(categoryId: string, tx?: DbClient): Promise<boolean> {
+  async categoryExists(categoryId: number, tx?: DbClient): Promise<boolean> {
     const count = await this.categoryRepo(tx).count({ where: { id: categoryId } });
     return count > 0;
   }
 
-  async findActiveById(id: string, tx?: DbClient): Promise<ProductEntity | null> {
+  async findActiveById(id: number, tx?: DbClient): Promise<ProductEntity | null> {
     return this.getRepo(tx)
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.category', 'category')
@@ -121,10 +121,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
     qb.orderBy(sortColumn, sortDir).addOrderBy('product.id', 'ASC');
 
     if (query.cursor) {
-      const anchor = await this.getRepo(tx).findOne({ where: { id: query.cursor } });
-      if (anchor) {
-        qb.andWhere('product.id > :cursorId', { cursorId: anchor.id });
-      }
+      qb.andWhere('product.id > :cursorId', { cursorId: query.cursor });
       const rows = await qb.take(query.limit + 1).getMany();
       const { trimmedItems, meta } = buildCursorPaginationMeta(rows, query.limit);
       return { items: trimmedItems, meta };
@@ -141,7 +138,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
 
   async createWithVariants(
     input: CreateProductDto,
-    actorId: string,
+    actorId: number,
     tx?: DbClient,
   ): Promise<ProductEntity> {
     const repo = this.getRepo(tx);
@@ -174,7 +171,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
   }
 
   async updateWithOptimisticLock(
-    id: string,
+    id: number,
     data: UpdateProductDto,
     tx?: DbClient,
   ): Promise<ProductEntity> {
@@ -210,7 +207,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
     return updated;
   }
 
-  override async softDeleteById(id: string, tx?: DbClient): Promise<void> {
+  override async softDeleteById(id: number, tx?: DbClient): Promise<void> {
     const result = await this.getRepo(tx).softDelete(id);
     if ((result.affected ?? 0) === 0) {
       throw new NotFoundError('Product not found');
@@ -218,7 +215,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
   }
 
   async addVariant(
-    productId: string,
+    productId: number,
     input: CreateProductVariantDto,
     tx?: DbClient,
   ): Promise<ProductVariantEntity> {
@@ -242,8 +239,8 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
   }
 
   async updateVariantWithOptimisticLock(
-    productId: string,
-    variantId: string,
+    productId: number,
+    variantId: number,
     input: UpdateProductVariantDto,
     tx?: DbClient,
   ): Promise<ProductVariantEntity> {
@@ -298,7 +295,7 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
     return updated;
   }
 
-  async softDeleteVariant(productId: string, variantId: string, tx?: DbClient): Promise<void> {
+  async softDeleteVariant(productId: number, variantId: number, tx?: DbClient): Promise<void> {
     const result = await this.variantRepo(tx).softDelete({ id: variantId, productId });
     if ((result.affected ?? 0) === 0) {
       throw new NotFoundError('Product variant not found');

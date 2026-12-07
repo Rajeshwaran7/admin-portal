@@ -7,7 +7,7 @@ export const openApiSpec: JsonObject = {
     title: 'Enterprise Backend Boilerplate API',
     version: '1.0.0',
     description:
-      'Production-ready Node.js, Express, TypeScript, and Prisma API with JWT rotation, RBAC, Redis caching, BullMQ jobs, idempotency, and observability.',
+      'Production-ready Node.js, Express, TypeScript, and TypeORM API with JWT rotation, RBAC, Redis caching, BullMQ jobs, idempotency, and observability.',
   },
   servers: [
     {
@@ -53,7 +53,7 @@ export const openApiSpec: JsonObject = {
       ProductVariant: {
         type: 'object',
         properties: {
-          id: { type: 'string', format: 'uuid' },
+          id: { type: 'integer', example: 1 },
           sku: { type: 'string', example: 'ENT-CLOUD-001-STD' },
           name: { type: 'string', example: 'Standard Cluster' },
           attributes: { type: 'object', additionalProperties: true },
@@ -67,7 +67,7 @@ export const openApiSpec: JsonObject = {
       Product: {
         type: 'object',
         properties: {
-          id: { type: 'string', format: 'uuid' },
+          id: { type: 'integer', example: 1 },
           sku: { type: 'string', example: 'ENT-CLOUD-001' },
           name: { type: 'string', example: 'Enterprise Cloud Gateway' },
           description: { type: 'string', nullable: true },
@@ -79,7 +79,7 @@ export const openApiSpec: JsonObject = {
           category: {
             type: 'object',
             properties: {
-              id: { type: 'string', format: 'uuid' },
+              id: { type: 'integer', example: 1 },
               slug: { type: 'string', example: 'infrastructure' },
               name: { type: 'string', example: 'Infrastructure' },
             },
@@ -90,6 +90,77 @@ export const openApiSpec: JsonObject = {
           },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      CreateProductVariantRequest: {
+        type: 'object',
+        required: ['sku', 'name', 'priceCents'],
+        properties: {
+          sku: { type: 'string', example: 'ENT-DATA-003-STD' },
+          name: { type: 'string', example: 'Standard Node' },
+          attributes: {
+            type: 'object',
+            additionalProperties: true,
+            example: { tier: 'standard', nodes: 3 },
+          },
+          priceCents: { type: 'integer', minimum: 0, example: 79900 },
+          stockQuantity: { type: 'integer', minimum: 0, default: 0, example: 50 },
+          isDefault: { type: 'boolean', default: false, example: true },
+        },
+      },
+      UpdateProductVariantRequest: {
+        type: 'object',
+        required: ['version'],
+        properties: {
+          name: { type: 'string', example: 'Standard Node v2' },
+          attributes: {
+            type: 'object',
+            additionalProperties: true,
+            example: { tier: 'standard', nodes: 5 },
+          },
+          priceCents: { type: 'integer', minimum: 0, example: 84900 },
+          stockQuantity: { type: 'integer', minimum: 0, example: 45 },
+          isDefault: { type: 'boolean', example: true },
+          version: { type: 'integer', minimum: 1, example: 1 },
+        },
+      },
+      CreateProductRequest: {
+        type: 'object',
+        required: ['sku', 'name', 'basePriceCents', 'categoryId'],
+        properties: {
+          sku: { type: 'string', example: 'ENT-DATA-003' },
+          name: { type: 'string', example: 'Enterprise Analytics Engine' },
+          description: {
+            type: 'string',
+            nullable: true,
+            example: 'Distributed SQL analytics engine',
+          },
+          basePriceCents: { type: 'integer', minimum: 0, example: 79900 },
+          currency: { type: 'string', default: 'USD', example: 'USD' },
+          categoryId: { type: 'integer', minimum: 1, example: 2 },
+          status: {
+            type: 'string',
+            enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'],
+            default: 'DRAFT',
+            example: 'ACTIVE',
+          },
+          variants: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/CreateProductVariantRequest' },
+          },
+        },
+      },
+      UpdateProductRequest: {
+        type: 'object',
+        required: ['version'],
+        properties: {
+          name: { type: 'string', example: 'Enterprise Analytics Engine v2' },
+          description: { type: 'string', nullable: true, example: 'Updated description' },
+          basePriceCents: { type: 'integer', minimum: 0, example: 89900 },
+          currency: { type: 'string', example: 'USD' },
+          categoryId: { type: 'integer', minimum: 1, example: 2 },
+          status: { type: 'string', enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'], example: 'ACTIVE' },
+          version: { type: 'integer', minimum: 1, example: 1 },
         },
       },
     },
@@ -124,10 +195,10 @@ export const openApiSpec: JsonObject = {
                 type: 'object',
                 required: ['email', 'password', 'firstName', 'lastName'],
                 properties: {
-                  email: { type: 'string', format: 'email' },
-                  password: { type: 'string', minLength: 8 },
-                  firstName: { type: 'string' },
-                  lastName: { type: 'string' },
+                  email: { type: 'string', format: 'email', example: 'jane@enterprise.local' },
+                  password: { type: 'string', minLength: 8, example: 'Password#2026' },
+                  firstName: { type: 'string', example: 'Jane' },
+                  lastName: { type: 'string', example: 'Doe' },
                 },
               },
             },
@@ -151,8 +222,8 @@ export const openApiSpec: JsonObject = {
                 type: 'object',
                 required: ['email', 'password'],
                 properties: {
-                  email: { type: 'string', format: 'email' },
-                  password: { type: 'string' },
+                  email: { type: 'string', format: 'email', example: 'admin@enterprise.local' },
+                  password: { type: 'string', example: 'Admin@123456' },
                 },
               },
             },
@@ -191,7 +262,47 @@ export const openApiSpec: JsonObject = {
         tags: ['Auth'],
         summary: 'Revoke refresh token',
         security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  refreshToken: { type: 'string' },
+                  allSessions: { type: 'boolean', default: false },
+                },
+              },
+            },
+          },
+        },
         responses: { '200': { description: 'Logged out' } },
+      },
+    },
+    '/api/v1/auth/change-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Change password and revoke all active sessions',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['currentPassword', 'newPassword'],
+                properties: {
+                  currentPassword: { type: 'string' },
+                  newPassword: { type: 'string', minLength: 8 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Password updated' },
+          '401': { description: 'Incorrect current password' },
+        },
       },
     },
     '/api/v1/auth/me': {
@@ -210,9 +321,9 @@ export const openApiSpec: JsonObject = {
         parameters: [
           { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
-          { name: 'cursor', in: 'query', schema: { type: 'string' } },
+          { name: 'cursor', in: 'query', schema: { type: 'integer' } },
           { name: 'search', in: 'query', schema: { type: 'string' } },
-          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'integer' } },
           { name: 'categorySlug', in: 'query', schema: { type: 'string' } },
           {
             name: 'status',
@@ -240,6 +351,14 @@ export const openApiSpec: JsonObject = {
             schema: { type: 'string' },
           },
         ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CreateProductRequest' },
+            },
+          },
+        },
         responses: {
           '201': { description: 'Product created' },
           '409': { description: 'SKU already exists' },
@@ -252,7 +371,7 @@ export const openApiSpec: JsonObject = {
         summary: 'Get product by ID',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
         ],
         responses: { '200': { description: 'Product found' }, '404': { description: 'Not found' } },
       },
@@ -261,8 +380,16 @@ export const openApiSpec: JsonObject = {
         summary: 'Update product with optimistic concurrency version check',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
         ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateProductRequest' },
+            },
+          },
+        },
         responses: {
           '200': { description: 'Updated' },
           '409': { description: 'Version conflict' },
@@ -273,7 +400,7 @@ export const openApiSpec: JsonObject = {
         summary: 'Soft-delete product',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
         ],
         responses: { '200': { description: 'Deleted' }, '404': { description: 'Not found' } },
       },
@@ -284,8 +411,22 @@ export const openApiSpec: JsonObject = {
         summary: 'Add a SKU variant to a product',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
+          {
+            name: 'Idempotency-Key',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+          },
         ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CreateProductVariantRequest' },
+            },
+          },
+        },
         responses: {
           '201': { description: 'Variant added' },
           '409': { description: 'Variant SKU exists' },
@@ -298,14 +439,22 @@ export const openApiSpec: JsonObject = {
         summary: 'Update a product variant with optimistic locking',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
           {
             name: 'variantId',
             in: 'path',
             required: true,
-            schema: { type: 'string', format: 'uuid' },
+            schema: { type: 'integer', example: 1 },
           },
         ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateProductVariantRequest' },
+            },
+          },
+        },
         responses: {
           '200': { description: 'Variant updated' },
           '409': { description: 'Version conflict' },
@@ -316,12 +465,12 @@ export const openApiSpec: JsonObject = {
         summary: 'Soft-delete a product variant',
         security: [{ BearerAuth: [] }],
         parameters: [
-          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
           {
             name: 'variantId',
             in: 'path',
             required: true,
-            schema: { type: 'string', format: 'uuid' },
+            schema: { type: 'integer', example: 1 },
           },
         ],
         responses: { '200': { description: 'Variant deleted' } },

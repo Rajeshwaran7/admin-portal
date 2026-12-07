@@ -13,7 +13,7 @@ import type { RefreshTokenEntity } from './entities/refresh-token.entity';
 import type { UserEntity } from './entities/user.entity';
 
 export interface SaveRefreshTokenInput {
-  userId: string;
+  userId: number;
   tokenHash: string;
   familyId: string;
   expiresAt: Date;
@@ -23,30 +23,30 @@ export interface SaveRefreshTokenInput {
 
 export interface IAuthRepository {
   findUserByEmailWithAccess(email: string, tx?: DbClient): Promise<UserEntity | null>;
-  findUserByIdWithAccess(id: string, tx?: DbClient): Promise<UserEntity | null>;
+  findUserByIdWithAccess(id: number, tx?: DbClient): Promise<UserEntity | null>;
   createUserWithDefaultRole(
     data: { email: string; passwordHash: string; firstName: string; lastName: string },
     tx?: DbClient,
   ): Promise<UserEntity>;
-  updateLastLogin(userId: string, tx?: DbClient): Promise<void>;
-  updatePasswordHash(userId: string, passwordHash: string, tx?: DbClient): Promise<void>;
+  updateLastLogin(userId: number, tx?: DbClient): Promise<void>;
+  updatePasswordHash(userId: number, passwordHash: string, tx?: DbClient): Promise<void>;
   saveRefreshToken(data: SaveRefreshTokenInput, tx?: DbClient): Promise<RefreshTokenEntity>;
   findRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<RefreshTokenEntity | null>;
   revokeAndReplaceRefreshToken(
-    oldTokenId: string,
+    oldTokenId: number,
     replacedByTokenHash: string,
     tx?: DbClient,
   ): Promise<void>;
   revokeRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<void>;
   revokeTokenFamily(familyId: string, tx?: DbClient): Promise<void>;
-  revokeAllUserTokens(userId: string, tx?: DbClient): Promise<void>;
+  revokeAllUserTokens(userId: number, tx?: DbClient): Promise<void>;
 }
 
 export interface IAuthService {
   register(input: RegisterRequestDto, meta?: RequestMetadata): Promise<AuthResponseDto>;
   login(input: LoginRequestDto, meta?: RequestMetadata): Promise<AuthResponseDto>;
   refreshTokens(input: RefreshTokenRequestDto, meta?: RequestMetadata): Promise<AuthResponseDto>;
-  logout(userId: string, input: LogoutRequestDto): Promise<void>;
-  getProfile(userId: string): Promise<AuthUserResponseDto>;
-  changePassword(userId: string, input: ChangePasswordRequestDto): Promise<void>;
+  logout(userId: number, input: LogoutRequestDto): Promise<void>;
+  getProfile(userId: number): Promise<AuthUserResponseDto>;
+  changePassword(userId: number, input: ChangePasswordRequestDto): Promise<void>;
 }

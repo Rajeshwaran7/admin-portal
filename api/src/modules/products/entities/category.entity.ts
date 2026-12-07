@@ -14,8 +14,8 @@ export class CategoryEntity extends BaseOrmEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   description!: string | null;
 
-  @Column({ name: 'parent_id', type: 'uuid', nullable: true })
-  parentId!: string | null;
+  @Column({ name: 'parent_id', type: 'int', nullable: true })
+  parentId!: number | null;
 
   @ManyToOne(() => CategoryEntity, (category) => category.children, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'parent_id' })

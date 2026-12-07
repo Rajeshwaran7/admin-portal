@@ -1,5 +1,5 @@
 export interface AuthenticatedUser {
-  id: string;
+  id: number;
   email: string;
   roles: string[];
   permissions: string[];

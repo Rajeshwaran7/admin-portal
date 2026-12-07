@@ -25,7 +25,7 @@ export interface CreateProductDto {
   description?: string | null;
   basePriceCents: number;
   currency: string;
-  categoryId: string;
+  categoryId: number;
   status: ProductStatus;
   variants?: CreateProductVariantDto[];
 }
@@ -35,7 +35,7 @@ export interface UpdateProductDto {
   description?: string | null;
   basePriceCents?: number;
   currency?: string;
-  categoryId?: string;
+  categoryId?: number;
   status?: ProductStatus;
   version: number;
 }
@@ -43,9 +43,9 @@ export interface UpdateProductDto {
 export interface ProductQueryDto {
   page: number;
   limit: number;
-  cursor?: string;
+  cursor?: number;
   search?: string;
-  categoryId?: string;
+  categoryId?: number;
   categorySlug?: string;
   status?: ProductStatus;
   minPriceCents?: number;
@@ -55,19 +55,19 @@ export interface ProductQueryDto {
 }
 
 export interface CategorySummaryDto {
-  id: string;
+  id: number;
   slug: string;
   name: string;
 }
 
 export interface AuthorSummaryDto {
-  id: string;
+  id: number;
   email: string;
   fullName: string;
 }
 
 export interface ProductVariantResponseDto {
-  id: string;
+  id: number;
   sku: string;
   name: string;
   attributes: VariantAttributes;
@@ -81,7 +81,7 @@ export interface ProductVariantResponseDto {
 }
 
 export interface ProductResponseDto {
-  id: string;
+  id: number;
   sku: string;
   name: string;
   description: string | null;
@@ -98,7 +98,7 @@ export interface ProductResponseDto {
 }
 
 export interface ProductSummaryDto {
-  id: string;
+  id: number;
   sku: string;
   name: string;
   basePriceCents: number;

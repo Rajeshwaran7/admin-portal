@@ -31,7 +31,7 @@ export class AuthRepository implements IAuthRepository {
     });
   }
 
-  async findUserByIdWithAccess(id: string, tx?: DbClient): Promise<UserEntity | null> {
+  async findUserByIdWithAccess(id: number, tx?: DbClient): Promise<UserEntity | null> {
     return this.userRepo(tx).findOne({
       where: { id },
       relations: { roles: { permissions: true } },
@@ -67,11 +67,11 @@ export class AuthRepository implements IAuthRepository {
     return reloaded ?? saved;
   }
 
-  async updateLastLogin(userId: string, tx?: DbClient): Promise<void> {
+  async updateLastLogin(userId: number, tx?: DbClient): Promise<void> {
     await this.userRepo(tx).update({ id: userId }, { lastLoginAt: new Date() });
   }
 
-  async updatePasswordHash(userId: string, passwordHash: string, tx?: DbClient): Promise<void> {
+  async updatePasswordHash(userId: number, passwordHash: string, tx?: DbClient): Promise<void> {
     await this.userRepo(tx).increment({ id: userId }, 'version', 1);
     await this.userRepo(tx).update({ id: userId }, { passwordHash });
   }
@@ -97,7 +97,7 @@ export class AuthRepository implements IAuthRepository {
   }
 
   async revokeAndReplaceRefreshToken(
-    oldTokenId: string,
+    oldTokenId: number,
     replacedByTokenHash: string,
     tx?: DbClient,
   ): Promise<void> {
@@ -115,7 +115,7 @@ export class AuthRepository implements IAuthRepository {
     await this.tokenRepo(tx).update({ familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 
-  async revokeAllUserTokens(userId: string, tx?: DbClient): Promise<void> {
+  async revokeAllUserTokens(userId: number, tx?: DbClient): Promise<void> {
     await this.tokenRepo(tx).update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 }

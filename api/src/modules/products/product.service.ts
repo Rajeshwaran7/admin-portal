@@ -29,10 +29,10 @@ const PRODUCT_CACHE_TTL_SECONDS = 60;
 export const PRODUCT_SYNC_JOB = 'product.audit-sync';
 
 export interface ProductSyncJobData {
-  productId: string;
+  productId: number;
   sku: string;
   action: 'CREATED' | 'UPDATED' | 'DELETED' | 'VARIANT_UPDATED';
-  actorId: string;
+  actorId: number;
 }
 
 export class ProductService extends BaseService implements IProductService {
@@ -45,7 +45,7 @@ export class ProductService extends BaseService implements IProductService {
     super('ProductService');
   }
 
-  private cacheKey(id: string): string {
+  private cacheKey(id: number): string {
     return `${PRODUCT_CACHE_PREFIX}${id}`;
   }
 
@@ -66,7 +66,7 @@ export class ProductService extends BaseService implements IProductService {
   }
 
   @LogExecution('ProductService.create')
-  async create(input: CreateProductDto, actorId: string): Promise<ProductResponseDto> {
+  async create(input: CreateProductDto, actorId: number): Promise<ProductResponseDto> {
     const normalizedSku = normalizeSku(input.sku);
     const existingSku = await this.productRepository.findBySku(normalizedSku);
     if (existingSku) {
@@ -106,7 +106,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_CREATED',
           entityType: 'Product',
-          entityId: created.id,
+          entityId: String(created.id),
           requestId: requestContext.getRequestId() ?? null,
           metadata: {
             sku: created.sku,
@@ -141,7 +141,7 @@ export class ProductService extends BaseService implements IProductService {
   }
 
   @LogExecution('ProductService.getById')
-  async getById(id: string): Promise<ProductResponseDto> {
+  async getById(id: number): Promise<ProductResponseDto> {
     const cached = await this.cache.get<ProductResponseDto>(this.cacheKey(id));
     if (cached) {
       return cached;
@@ -158,7 +158,7 @@ export class ProductService extends BaseService implements IProductService {
   }
 
   @LogExecution('ProductService.update')
-  async update(id: string, input: UpdateProductDto, actorId: string): Promise<ProductResponseDto> {
+  async update(id: number, input: UpdateProductDto, actorId: number): Promise<ProductResponseDto> {
     if (input.categoryId) {
       const categoryExists = await this.productRepository.categoryExists(input.categoryId);
       if (!categoryExists) {
@@ -183,7 +183,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_UPDATED',
           entityType: 'Product',
-          entityId: product.id,
+          entityId: String(product.id),
           requestId: requestContext.getRequestId() ?? null,
           metadata: { version: product.version },
         }),
@@ -205,7 +205,7 @@ export class ProductService extends BaseService implements IProductService {
   }
 
   @LogExecution('ProductService.delete')
-  async delete(id: string, actorId: string): Promise<void> {
+  async delete(id: number, actorId: number): Promise<void> {
     await this.unitOfWork.execute(async (manager) => {
       await this.productRepository.softDeleteById(id, manager);
 
@@ -215,7 +215,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_DELETED',
           entityType: 'Product',
-          entityId: id,
+          entityId: String(id),
           requestId: requestContext.getRequestId() ?? null,
         }),
       );
@@ -232,9 +232,9 @@ export class ProductService extends BaseService implements IProductService {
 
   @LogExecution('ProductService.addVariant')
   async addVariant(
-    productId: string,
+    productId: number,
     input: CreateProductVariantDto,
-    actorId: string,
+    actorId: number,
   ): Promise<ProductVariantResponseDto> {
     const product = await this.productRepository.findActiveById(productId);
     if (!product) {
@@ -260,7 +260,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_VARIANT_ADDED',
           entityType: 'ProductVariant',
-          entityId: created.id,
+          entityId: String(created.id),
           requestId: requestContext.getRequestId() ?? null,
           metadata: { productId, sku: created.sku },
         }),
@@ -282,10 +282,10 @@ export class ProductService extends BaseService implements IProductService {
 
   @LogExecution('ProductService.updateVariant')
   async updateVariant(
-    productId: string,
-    variantId: string,
+    productId: number,
+    variantId: number,
     input: UpdateProductVariantDto,
-    actorId: string,
+    actorId: number,
   ): Promise<ProductVariantResponseDto> {
     const variantEntity = await this.unitOfWork.execute(async (manager) => {
       const updated = await this.productRepository.updateVariantWithOptimisticLock(
@@ -301,7 +301,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_VARIANT_UPDATED',
           entityType: 'ProductVariant',
-          entityId: updated.id,
+          entityId: String(updated.id),
           requestId: requestContext.getRequestId() ?? null,
           metadata: { productId, version: updated.version },
         }),
@@ -322,7 +322,7 @@ export class ProductService extends BaseService implements IProductService {
   }
 
   @LogExecution('ProductService.deleteVariant')
-  async deleteVariant(productId: string, variantId: string, actorId: string): Promise<void> {
+  async deleteVariant(productId: number, variantId: number, actorId: number): Promise<void> {
     await this.unitOfWork.execute(async (manager) => {
       await this.productRepository.softDeleteVariant(productId, variantId, manager);
 
@@ -332,7 +332,7 @@ export class ProductService extends BaseService implements IProductService {
           actorId,
           action: 'PRODUCT_VARIANT_DELETED',
           entityType: 'ProductVariant',
-          entityId: variantId,
+          entityId: String(variantId),
           requestId: requestContext.getRequestId() ?? null,
           metadata: { productId },
         }),

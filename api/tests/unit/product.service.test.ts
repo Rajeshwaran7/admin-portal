@@ -10,9 +10,9 @@ import { ProductEntity, ProductStatus } from '@/modules/products/entities/produc
 import type { IProductRepository } from '@/modules/products/product.interface';
 import { ProductService } from '@/modules/products/product.service';
 
-const CATEGORY_ID = '55555555-5555-4555-8555-555555555555';
-const PRODUCT_ID = '33333333-3333-4333-8333-333333333333';
-const USER_ID = '11111111-1111-4111-8111-111111111111';
+const CATEGORY_ID = 10;
+const PRODUCT_ID = 1;
+const USER_ID = 1;
 
 function makeProductEntity(withVariant = true): ProductEntity {
   const category = new CategoryEntity();
@@ -27,7 +27,7 @@ function makeProductEntity(withVariant = true): ProductEntity {
   author.lastName = 'User';
 
   const variant = new ProductVariantEntity();
-  variant.id = '66666666-6666-4666-8666-666666666666';
+  variant.id = 100;
   variant.productId = PRODUCT_ID;
   variant.sku = 'ENT-TEST-001-STD';
   variant.name = 'Standard';
@@ -125,6 +125,7 @@ describe('ProductService', () => {
       USER_ID,
     );
 
+    expect(created.id).toBe(1);
     expect(created.sku).toBe('ENT-TEST-001');
     expect(created.totalStock).toBe(10);
     expect(created.category.slug).toBe('software');
@@ -190,8 +191,6 @@ describe('ProductService', () => {
       mocks.queue,
     );
 
-    await expect(service.getById('44444444-4444-4444-8444-444444444444')).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(service.getById(999)).rejects.toThrow(NotFoundError);
   });
 });

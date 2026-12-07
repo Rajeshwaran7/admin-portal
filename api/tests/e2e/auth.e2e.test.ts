@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
@@ -14,8 +13,10 @@ import { UserEntity } from '@/modules/auth/entities/user.entity';
 import type { IProductRepository } from '@/modules/products/product.interface';
 
 class InMemoryAuthRepo implements IAuthRepository {
-  private users = new Map<string, UserEntity>();
+  private users = new Map<number, UserEntity>();
   private tokens = new Map<string, RefreshTokenEntity>();
+  private nextUserId = 1;
+  private nextTokenId = 1;
 
   async findUserByEmailWithAccess(email: string): Promise<UserEntity | null> {
     for (const u of this.users.values()) {
@@ -24,7 +25,7 @@ class InMemoryAuthRepo implements IAuthRepository {
     return null;
   }
 
-  async findUserByIdWithAccess(id: string): Promise<UserEntity | null> {
+  async findUserByIdWithAccess(id: number): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
   }
 
@@ -35,16 +36,16 @@ class InMemoryAuthRepo implements IAuthRepository {
     lastName: string;
   }): Promise<UserEntity> {
     const perm = new PermissionEntity();
-    perm.id = 'perm-read';
+    perm.id = 1;
     perm.code = 'products:read';
 
     const role = new RoleEntity();
-    role.id = 'role-user';
+    role.id = 1;
     role.name = 'USER';
     role.permissions = [perm];
 
     const user = new UserEntity();
-    user.id = crypto.randomUUID();
+    user.id = this.nextUserId++;
     user.email = data.email;
     user.passwordHash = data.passwordHash;
     user.firstName = data.firstName;
@@ -63,7 +64,7 @@ class InMemoryAuthRepo implements IAuthRepository {
 
   async updateLastLogin(): Promise<void> {}
 
-  async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
+  async updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
     const existing = this.users.get(userId);
     if (existing) {
       existing.passwordHash = passwordHash;
@@ -72,7 +73,7 @@ class InMemoryAuthRepo implements IAuthRepository {
 
   async saveRefreshToken(data: SaveRefreshTokenInput): Promise<RefreshTokenEntity> {
     const rec = new RefreshTokenEntity();
-    rec.id = crypto.randomUUID();
+    rec.id = this.nextTokenId++;
     rec.userId = data.userId;
     rec.tokenHash = data.tokenHash;
     rec.familyId = data.familyId;
@@ -92,7 +93,7 @@ class InMemoryAuthRepo implements IAuthRepository {
   }
 
   async revokeAndReplaceRefreshToken(
-    oldTokenId: string,
+    oldTokenId: number,
     replacedByTokenHash: string,
   ): Promise<void> {
     for (const tok of this.tokens.values()) {
@@ -114,7 +115,7 @@ class InMemoryAuthRepo implements IAuthRepository {
     }
   }
 
-  async revokeAllUserTokens(userId: string): Promise<void> {
+  async revokeAllUserTokens(userId: number): Promise<void> {
     for (const tok of this.tokens.values()) {
       if (tok.userId === userId && !tok.revokedAt) tok.revokedAt = new Date();
     }
@@ -151,6 +152,7 @@ describe('Auth flow E2E', () => {
     });
 
     expect(regRes.status).toBe(201);
+    expect(regRes.body.data.user.id).toBe(1);
     expect(regRes.body.data.user.roles).toEqual(['USER']);
     expect(regRes.body.data.user.fullName).toBe('Alice Smith');
     const initialRefresh = regRes.body.data.tokens.refreshToken as string;

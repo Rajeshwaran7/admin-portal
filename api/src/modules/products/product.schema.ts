@@ -18,13 +18,16 @@ const variantAttributesSchema = z
   .optional()
   .default({});
 
+const positiveIntId = (label: string): z.ZodNumber =>
+  z.coerce.number().int().positive(`Invalid ${label} ID format`);
+
 export const productIdParamsSchema = z.object({
-  id: z.string().uuid('Invalid product ID format'),
+  id: positiveIntId('product'),
 });
 
 export const variantParamsSchema = z.object({
-  id: z.string().uuid('Invalid product ID format'),
-  variantId: z.string().uuid('Invalid variant ID format'),
+  id: positiveIntId('product'),
+  variantId: positiveIntId('variant'),
 });
 
 export const createProductVariantSchema = z.object({
@@ -56,7 +59,7 @@ export const createProductSchema = z.object({
     .toUpperCase()
     .length(3, 'Currency must be a 3-letter ISO code')
     .default('USD'),
-  categoryId: z.string().uuid('Invalid category ID format'),
+  categoryId: positiveIntId('category'),
   status: z.nativeEnum(ProductStatus).default(ProductStatus.DRAFT),
   variants: z.array(createProductVariantSchema).max(50).optional(),
 });
@@ -66,13 +69,13 @@ export const updateProductSchema = z.object({
   description: z.string().trim().max(2000).nullable().optional(),
   basePriceCents: z.number().int().min(0).optional(),
   currency: z.string().trim().toUpperCase().length(3).optional(),
-  categoryId: z.string().uuid('Invalid category ID format').optional(),
+  categoryId: positiveIntId('category').optional(),
   status: z.nativeEnum(ProductStatus).optional(),
   version: z.number().int().min(1, 'Current entity version is required for optimistic locking'),
 });
 
 export const listProductsQuerySchema = basePaginationQuerySchema.extend({
-  categoryId: z.string().uuid().optional(),
+  categoryId: positiveIntId('category').optional(),
   categorySlug: z.string().trim().max(100).optional(),
   status: z.nativeEnum(ProductStatus).optional(),
   minPriceCents: z.coerce.number().int().min(0).optional(),

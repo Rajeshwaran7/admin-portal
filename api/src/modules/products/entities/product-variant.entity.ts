@@ -7,8 +7,8 @@ export type VariantAttributes = Record<string, string | number | boolean>;
 @Entity({ name: 'product_variants' })
 @Index(['productId', 'deletedAt'])
 export class ProductVariantEntity extends VersionedOrmEntity {
-  @Column({ name: 'product_id', type: 'uuid' })
-  productId!: string;
+  @Column({ name: 'product_id', type: 'integer' })
+  productId!: number;
 
   @Column({ type: 'varchar', length: 64, unique: true })
   sku!: string;

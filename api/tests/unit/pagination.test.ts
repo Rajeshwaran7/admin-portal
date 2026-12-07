@@ -38,15 +38,15 @@ describe('Pagination & Sorting utilities', () => {
   });
 
   it('builds cursor pagination metadata and trims lookahead item', () => {
-    const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
+    const rows = [{ id: 1 }, { id: 2 }, { id: 3 }];
     const result = buildCursorPaginationMeta(rows, 2);
 
-    expect(result.trimmedItems).toEqual([{ id: '1' }, { id: '2' }]);
+    expect(result.trimmedItems).toEqual([{ id: 1 }, { id: 2 }]);
     expect(result.meta).toEqual({
       mode: 'cursor',
       limit: 2,
       hasNextPage: true,
-      nextCursor: '2',
+      nextCursor: 2,
     });
   });
 });

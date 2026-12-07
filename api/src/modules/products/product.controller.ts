@@ -28,28 +28,28 @@ export class ProductController extends BaseController {
   }
 
   async getById(req: Request, res: Response): Promise<void> {
-    const id = req.params.id!;
+    const id = Number(req.params.id);
     const product = await this.productService.getById(id);
     this.ok(res, product);
   }
 
   async update(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
-    const id = req.params.id!;
+    const id = Number(req.params.id);
     const product = await this.productService.update(id, req.body as UpdateProductDto, req.user.id);
     this.ok(res, product, 'Product updated successfully');
   }
 
   async delete(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
-    const id = req.params.id!;
+    const id = Number(req.params.id);
     await this.productService.delete(id, req.user.id);
     this.ok(res, null, 'Product deleted successfully');
   }
 
   async addVariant(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
-    const productId = req.params.id!;
+    const productId = Number(req.params.id);
     const variant = await this.productService.addVariant(
       productId,
       req.body as CreateProductVariantDto,
@@ -60,8 +60,8 @@ export class ProductController extends BaseController {
 
   async updateVariant(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
-    const productId = req.params.id!;
-    const variantId = req.params.variantId!;
+    const productId = Number(req.params.id);
+    const variantId = Number(req.params.variantId);
     const variant = await this.productService.updateVariant(
       productId,
       variantId,
@@ -73,8 +73,8 @@ export class ProductController extends BaseController {
 
   async deleteVariant(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
-    const productId = req.params.id!;
-    const variantId = req.params.variantId!;
+    const productId = Number(req.params.id);
+    const variantId = Number(req.params.variantId);
     await this.productService.deleteVariant(productId, variantId, req.user.id);
     this.ok(res, null, 'Product variant deleted successfully');
   }

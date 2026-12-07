@@ -77,7 +77,7 @@ export class AuthService extends BaseService implements IAuthService {
           actorId: userEntity.id,
           action: 'USER_REGISTERED',
           entityType: 'User',
-          entityId: userEntity.id,
+          entityId: String(userEntity.id),
           requestId: requestContext.getRequestId() ?? null,
           metadata: { email: userEntity.email },
         }),
@@ -221,7 +221,7 @@ export class AuthService extends BaseService implements IAuthService {
     };
   }
 
-  async logout(userId: string, input: LogoutRequestDto): Promise<void> {
+  async logout(userId: number, input: LogoutRequestDto): Promise<void> {
     if (input.allSessions) {
       await this.authRepository.revokeAllUserTokens(userId);
       return;
@@ -233,7 +233,7 @@ export class AuthService extends BaseService implements IAuthService {
     }
   }
 
-  async getProfile(userId: string): Promise<AuthUserResponseDto> {
+  async getProfile(userId: number): Promise<AuthUserResponseDto> {
     const userEntity = await this.authRepository.findUserByIdWithAccess(userId);
     if (!userEntity) {
       throw new NotFoundError('User not found');
@@ -241,7 +241,7 @@ export class AuthService extends BaseService implements IAuthService {
     return authMapper.toResponseDto(userEntity);
   }
 
-  async changePassword(userId: string, input: ChangePasswordRequestDto): Promise<void> {
+  async changePassword(userId: number, input: ChangePasswordRequestDto): Promise<void> {
     const userEntity = await this.authRepository.findUserByIdWithAccess(userId);
     if (!userEntity) {
       throw new NotFoundError('User not found');
@@ -266,7 +266,7 @@ export class AuthService extends BaseService implements IAuthService {
           actorId: userId,
           action: 'USER_PASSWORD_CHANGED',
           entityType: 'User',
-          entityId: userId,
+          entityId: String(userId),
           requestId: requestContext.getRequestId() ?? null,
         }),
       );

@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 export interface RequestContextData {
   requestId: string;
-  userId?: string;
+  userId?: number;
   correlationId?: string;
   startTimeMs: number;
 }
@@ -18,7 +18,7 @@ class RequestContextManager {
     return this.storage.getStore();
   }
 
-  setUserId(userId: string): void {
+  setUserId(userId: number): void {
     const store = this.storage.getStore();
     if (store) {
       store.userId = userId;

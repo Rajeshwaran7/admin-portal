@@ -5,7 +5,7 @@ import { UnauthorizedError } from '@/core/errors/http-errors';
 import { parseDurationToMs } from '@/utils/date.util';
 
 export interface AccessTokenPayload {
-  sub: string;
+  sub: number;
   email: string;
   roles: string[];
   permissions: string[];
@@ -13,7 +13,7 @@ export interface AccessTokenPayload {
 }
 
 export interface RefreshTokenPayload {
-  sub: string;
+  sub: number;
   jti: string;
   familyId: string;
   type: 'refresh';
@@ -30,7 +30,7 @@ export interface TokenPair {
 
 export interface ITokenService {
   issueTokenPair(params: {
-    userId: string;
+    userId: number;
     email: string;
     roles: string[];
     permissions: string[];
@@ -43,7 +43,7 @@ export interface ITokenService {
 
 export class JwtTokenService implements ITokenService {
   issueTokenPair(params: {
-    userId: string;
+    userId: number;
     email: string;
     roles: string[];
     permissions: string[];
@@ -98,9 +98,9 @@ export class JwtTokenService implements ITokenService {
       const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
         issuer: env.JWT_ISSUER,
         audience: env.JWT_AUDIENCE,
-      }) as AccessTokenPayload;
+      }) as unknown as AccessTokenPayload;
 
-      if (decoded.type !== 'access' || !decoded.sub) {
+      if (decoded.type !== 'access' || typeof decoded.sub !== 'number') {
         throw new UnauthorizedError('Invalid access token type');
       }
 
@@ -116,9 +116,14 @@ export class JwtTokenService implements ITokenService {
       const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET, {
         issuer: env.JWT_ISSUER,
         audience: env.JWT_AUDIENCE,
-      }) as RefreshTokenPayload;
+      }) as unknown as RefreshTokenPayload;
 
-      if (decoded.type !== 'refresh' || !decoded.sub || !decoded.jti || !decoded.familyId) {
+      if (
+        decoded.type !== 'refresh' ||
+        typeof decoded.sub !== 'number' ||
+        !decoded.jti ||
+        !decoded.familyId
+      ) {
         throw new UnauthorizedError('Invalid refresh token payload');
       }
 

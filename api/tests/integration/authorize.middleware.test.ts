@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { requirePermissions, requireRoles } from '@/middlewares/authorize.middleware';
 import { errorHandlerMiddleware } from '@/middlewares/error-handler.middleware';
 
-function buildApp(user?: { id: string; email: string; roles: string[]; permissions: string[] }) {
+function buildApp(user?: { id: number; email: string; roles: string[]; permissions: string[] }) {
   const app = express();
   app.use((req, _res, next) => {
     req.user = user;
@@ -32,7 +32,7 @@ describe('Authorization middlewares (RBAC & Permissions)', () => {
 
   it('returns 403 when user lacks required role', async () => {
     const app = buildApp({
-      id: 'u1',
+      id: 1,
       email: 'user@local',
       roles: ['USER'],
       permissions: ['products:read'],
@@ -44,7 +44,7 @@ describe('Authorization middlewares (RBAC & Permissions)', () => {
 
   it('allows request when user holds required role and permissions', async () => {
     const app = buildApp({
-      id: 'u1',
+      id: 1,
       email: 'admin@local',
       roles: ['ADMIN'],
       permissions: ['products:read', 'products:create'],
@@ -59,7 +59,7 @@ describe('Authorization middlewares (RBAC & Permissions)', () => {
 
   it('returns 403 when user is missing one of the required permissions', async () => {
     const app = buildApp({
-      id: 'u1',
+      id: 1,
       email: 'reader@local',
       roles: ['USER'],
       permissions: ['products:read'],

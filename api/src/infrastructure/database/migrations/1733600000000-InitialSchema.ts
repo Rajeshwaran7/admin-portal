@@ -4,12 +4,11 @@ export class InitialSchema1733600000000 implements MigrationInterface {
   name = 'InitialSchema1733600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
     await queryRunner.query(`CREATE TYPE "product_status" AS ENUM ('DRAFT', 'ACTIVE', 'ARCHIVED')`);
 
     await queryRunner.query(`
       CREATE TABLE "users" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" SERIAL NOT NULL,
         "email" varchar(255) NOT NULL,
         "password_hash" varchar(255) NOT NULL,
         "first_name" varchar(100) NOT NULL,
@@ -29,7 +28,7 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "roles" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" SERIAL NOT NULL,
         "name" varchar(64) NOT NULL,
         "description" varchar(255),
         "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -41,7 +40,7 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "permissions" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" SERIAL NOT NULL,
         "code" varchar(128) NOT NULL,
         "resource" varchar(64) NOT NULL,
         "action" varchar(64) NOT NULL,
@@ -56,8 +55,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "user_roles" (
-        "user_id" uuid NOT NULL,
-        "role_id" uuid NOT NULL,
+        "user_id" integer NOT NULL,
+        "role_id" integer NOT NULL,
         CONSTRAINT "PK_user_roles" PRIMARY KEY ("user_id", "role_id"),
         CONSTRAINT "FK_user_roles_user" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
         CONSTRAINT "FK_user_roles_role" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE
@@ -67,8 +66,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "role_permissions" (
-        "role_id" uuid NOT NULL,
-        "permission_id" uuid NOT NULL,
+        "role_id" integer NOT NULL,
+        "permission_id" integer NOT NULL,
         CONSTRAINT "PK_role_permissions" PRIMARY KEY ("role_id", "permission_id"),
         CONSTRAINT "FK_role_permissions_role" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE,
         CONSTRAINT "FK_role_permissions_permission" FOREIGN KEY ("permission_id") REFERENCES "permissions"("id") ON DELETE CASCADE
@@ -80,8 +79,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "refresh_tokens" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
-        "user_id" uuid NOT NULL,
+        "id" SERIAL NOT NULL,
+        "user_id" integer NOT NULL,
         "token_hash" varchar(128) NOT NULL,
         "family_id" uuid NOT NULL,
         "expires_at" timestamptz NOT NULL,
@@ -108,11 +107,11 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "categories" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" SERIAL NOT NULL,
         "slug" varchar(100) NOT NULL,
         "name" varchar(100) NOT NULL,
         "description" varchar(255),
-        "parent_id" uuid,
+        "parent_id" integer,
         "created_at" timestamptz NOT NULL DEFAULT now(),
         "updated_at" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_categories_id" PRIMARY KEY ("id"),
@@ -126,7 +125,7 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "products" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" SERIAL NOT NULL,
         "sku" varchar(64) NOT NULL,
         "name" varchar(200) NOT NULL,
         "description" text,
@@ -134,8 +133,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
         "currency" char(3) NOT NULL DEFAULT 'USD',
         "status" "product_status" NOT NULL DEFAULT 'DRAFT',
         "version" integer NOT NULL DEFAULT 1,
-        "category_id" uuid NOT NULL,
-        "created_by_id" uuid,
+        "category_id" integer NOT NULL,
+        "created_by_id" integer,
         "created_at" timestamptz NOT NULL DEFAULT now(),
         "updated_at" timestamptz NOT NULL DEFAULT now(),
         "deleted_at" timestamptz,
@@ -155,8 +154,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "product_variants" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
-        "product_id" uuid NOT NULL,
+        "id" SERIAL NOT NULL,
+        "product_id" integer NOT NULL,
         "sku" varchar(64) NOT NULL,
         "name" varchar(150) NOT NULL,
         "attributes" jsonb NOT NULL DEFAULT '{}',
@@ -178,8 +177,8 @@ export class InitialSchema1733600000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "audit_logs" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
-        "actor_id" uuid,
+        "id" SERIAL NOT NULL,
+        "actor_id" integer,
         "action" varchar(100) NOT NULL,
         "entity_type" varchar(100) NOT NULL,
         "entity_id" varchar(100) NOT NULL,

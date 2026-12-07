@@ -12,18 +12,18 @@ import { UserEntity } from '@/modules/auth/entities/user.entity';
 
 function makeUserEntity(): UserEntity {
   const perm = new PermissionEntity();
-  perm.id = 'perm-1';
+  perm.id = 1;
   perm.code = 'products:read';
   perm.resource = 'products';
   perm.action = 'read';
 
   const role = new RoleEntity();
-  role.id = 'role-user';
+  role.id = 1;
   role.name = 'USER';
   role.permissions = [perm];
 
   const user = new UserEntity();
-  user.id = '11111111-1111-4111-8111-111111111111';
+  user.id = 1;
   user.email = 'jane@enterprise.local';
   user.passwordHash = 'hashed-password';
   user.firstName = 'Jane';
@@ -93,6 +93,7 @@ describe('AuthService', () => {
       lastName: 'Doe',
     });
 
+    expect(result.user.id).toBe(1);
     expect(result.user.email).toBe('jane@enterprise.local');
     expect(result.user.fullName).toBe('Jane Doe');
     expect(result.user.roles).toEqual(['USER']);
@@ -133,7 +134,7 @@ describe('AuthService', () => {
     });
 
     const tokenEntity = new RefreshTokenEntity();
-    tokenEntity.id = 'tok-1';
+    tokenEntity.id = 10;
     tokenEntity.userId = user.id;
     tokenEntity.tokenHash = mocks.tokenService.hashToken(pair.refreshToken);
     tokenEntity.familyId = '22222222-2222-4222-8222-222222222222';

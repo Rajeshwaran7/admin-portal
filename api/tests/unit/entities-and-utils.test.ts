@@ -14,13 +14,13 @@ describe('TypeORM Domain Entities & Shared Utils', () => {
 
   it('computes totalStock, defaultVariant, and enforces activation invariant on ProductEntity', () => {
     const category = new CategoryEntity();
-    category.id = 'c1';
+    category.id = 1;
     category.slug = 'cloud';
     category.name = 'Cloud';
 
     const v1 = new ProductVariantEntity();
-    v1.id = 'v1';
-    v1.productId = 'p1';
+    v1.id = 11;
+    v1.productId = 1;
     v1.sku = 'SKU-1';
     v1.name = 'Standard';
     v1.attributes = { tier: 'std' };
@@ -31,8 +31,8 @@ describe('TypeORM Domain Entities & Shared Utils', () => {
     v1.deletedAt = null;
 
     const v2 = new ProductVariantEntity();
-    v2.id = 'v2';
-    v2.productId = 'p1';
+    v2.id = 12;
+    v2.productId = 1;
     v2.sku = 'SKU-2';
     v2.name = 'Pro';
     v2.attributes = { tier: 'pro' };
@@ -43,7 +43,7 @@ describe('TypeORM Domain Entities & Shared Utils', () => {
     v2.deletedAt = null;
 
     const productWithVariants = new ProductEntity();
-    productWithVariants.id = 'p1';
+    productWithVariants.id = 1;
     productWithVariants.sku = 'SKU';
     productWithVariants.name = 'Suite';
     productWithVariants.description = null;
@@ -59,7 +59,7 @@ describe('TypeORM Domain Entities & Shared Utils', () => {
     productWithVariants.deletedAt = null;
 
     expect(productWithVariants.totalStock).toBe(20);
-    expect(productWithVariants.defaultVariant?.id).toBe('v2');
+    expect(productWithVariants.defaultVariant?.id).toBe(12);
     expect(() => productWithVariants.ensureCanActivate()).not.toThrow();
 
     productWithVariants.variants = [];

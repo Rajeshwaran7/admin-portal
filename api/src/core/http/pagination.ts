@@ -11,7 +11,7 @@ export type SortOrderType = (typeof SortOrder)[keyof typeof SortOrder];
 export const basePaginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  cursor: z.string().uuid().optional(),
+  cursor: z.coerce.number().int().positive().optional(),
   search: z.string().trim().max(120).optional(),
   sortBy: z.string().trim().optional(),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
@@ -55,7 +55,7 @@ export function buildOffsetPaginationMeta(
   };
 }
 
-export function buildCursorPaginationMeta<T extends { id: string }>(
+export function buildCursorPaginationMeta<T extends { id: number }>(
   items: T[],
   limit: number,
 ): { trimmedItems: T[]; meta: PaginationMeta } {

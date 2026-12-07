@@ -14,7 +14,7 @@ export interface PaginationMeta {
   page?: number;
   totalPages?: number;
   hasNextPage: boolean;
-  nextCursor?: string | null;
+  nextCursor?: number | null;
 }
 
 export interface ApiSuccessResponse<T> {

@@ -7,11 +7,11 @@ import {
 } from 'typeorm';
 
 /**
- * Base TypeORM entity providing UUID primary key and audit timestamps.
+ * Base TypeORM entity providing auto-incrementing integer primary key and audit timestamps.
  */
 export abstract class BaseOrmEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

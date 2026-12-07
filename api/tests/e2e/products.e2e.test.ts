@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
@@ -21,16 +20,18 @@ import { ProductVariantEntity } from '@/modules/products/entities/product-varian
 import { ProductEntity } from '@/modules/products/entities/product.entity';
 import type { IProductRepository } from '@/modules/products/product.interface';
 
-const CATEGORY_ID = '55555555-5555-4555-8555-555555555555';
+const CATEGORY_ID = 1;
 
 class InMemoryProductRepo implements IProductRepository {
-  private items = new Map<string, ProductEntity>();
+  private items = new Map<number, ProductEntity>();
+  private nextProductId = 1;
+  private nextVariantId = 1;
 
-  async categoryExists(categoryId: string): Promise<boolean> {
+  async categoryExists(categoryId: number): Promise<boolean> {
     return categoryId === CATEGORY_ID;
   }
 
-  async findActiveById(id: string): Promise<ProductEntity | null> {
+  async findActiveById(id: number): Promise<ProductEntity | null> {
     const item = this.items.get(id);
     if (!item || item.deletedAt) return null;
     return item;
@@ -60,8 +61,8 @@ class InMemoryProductRepo implements IProductRepository {
     };
   }
 
-  async createWithVariants(input: CreateProductDto, actorId: string): Promise<ProductEntity> {
-    const productId = crypto.randomUUID();
+  async createWithVariants(input: CreateProductDto, actorId: number): Promise<ProductEntity> {
+    const productId = this.nextProductId++;
     const now = new Date();
 
     const category = new CategoryEntity();
@@ -77,7 +78,7 @@ class InMemoryProductRepo implements IProductRepository {
 
     const variants = (input.variants ?? []).map((v, idx) => {
       const variant = new ProductVariantEntity();
-      variant.id = crypto.randomUUID();
+      variant.id = this.nextVariantId++;
       variant.productId = productId;
       variant.sku = v.sku;
       variant.name = v.name;
@@ -114,7 +115,7 @@ class InMemoryProductRepo implements IProductRepository {
     return entity;
   }
 
-  async updateWithOptimisticLock(id: string, data: UpdateProductDto): Promise<ProductEntity> {
+  async updateWithOptimisticLock(id: number, data: UpdateProductDto): Promise<ProductEntity> {
     const existing = await this.findActiveById(id);
     if (!existing) throw new NotFoundError('Product not found');
     if (existing.version !== data.version) throw new ConflictError('Version conflict');
@@ -129,14 +130,14 @@ class InMemoryProductRepo implements IProductRepository {
     return existing;
   }
 
-  async softDeleteById(id: string): Promise<void> {
+  async softDeleteById(id: number): Promise<void> {
     const existing = await this.findActiveById(id);
     if (!existing) throw new NotFoundError('Product not found');
     existing.deletedAt = new Date();
   }
 
   async addVariant(
-    productId: string,
+    productId: number,
     input: CreateProductVariantDto,
   ): Promise<ProductVariantEntity> {
     const existing = await this.findActiveById(productId);
@@ -144,7 +145,7 @@ class InMemoryProductRepo implements IProductRepository {
     const now = new Date();
 
     const variant = new ProductVariantEntity();
-    variant.id = crypto.randomUUID();
+    variant.id = this.nextVariantId++;
     variant.productId = productId;
     variant.sku = input.sku;
     variant.name = input.name;
@@ -162,8 +163,8 @@ class InMemoryProductRepo implements IProductRepository {
   }
 
   async updateVariantWithOptimisticLock(
-    productId: string,
-    variantId: string,
+    productId: number,
+    variantId: number,
     input: UpdateProductVariantDto,
   ): Promise<ProductVariantEntity> {
     const existing = await this.findActiveById(productId);
@@ -180,7 +181,7 @@ class InMemoryProductRepo implements IProductRepository {
     return variant;
   }
 
-  async softDeleteVariant(productId: string, variantId: string): Promise<void> {
+  async softDeleteVariant(productId: number, variantId: number): Promise<void> {
     const existing = await this.findActiveById(productId);
     if (!existing) throw new NotFoundError('Product not found');
     const variant = existing.variants.find((v) => v.id === variantId && !v.deletedAt);
@@ -206,14 +207,14 @@ describe('Products, Categories & Variants E2E', () => {
     });
     const app = createApp(container);
     const adminToken = container.tokenService.issueTokenPair({
-      userId: '11111111-1111-4111-8111-111111111111',
+      userId: 1,
       email: 'admin@enterprise.local',
       roles: ['ADMIN'],
       permissions: ['products:read', 'products:create', 'products:update', 'products:delete'],
     }).accessToken;
 
     const viewerToken = container.tokenService.issueTokenPair({
-      userId: '22222222-2222-4222-8222-222222222222',
+      userId: 2,
       email: 'viewer@enterprise.local',
       roles: ['USER'],
       permissions: ['products:read'],
@@ -258,12 +259,13 @@ describe('Products, Categories & Variants E2E', () => {
       });
 
     expect(createRes.status).toBe(201);
+    expect(createRes.body.data.id).toBe(1);
     expect(createRes.body.data.sku).toBe('ENT-001');
     expect(createRes.body.data.totalStock).toBe(40);
     expect(createRes.body.data.category.slug).toBe('networking');
     expect(createRes.body.data.variants).toHaveLength(1);
     expect(createRes.body.data.deletedAt).toBeUndefined();
-    const productId = createRes.body.data.id as string;
+    const productId = createRes.body.data.id as number;
 
     const addVariantRes = await request(app)
       .post(`/api/v1/products/${productId}/variants`)
@@ -276,7 +278,7 @@ describe('Products, Categories & Variants E2E', () => {
         stockQuantity: 15,
       });
     expect(addVariantRes.status).toBe(201);
-    const proVariantId = addVariantRes.body.data.id as string;
+    const proVariantId = addVariantRes.body.data.id as number;
 
     const listRes = await request(app)
       .get('/api/v1/products?page=1&limit=10')

@@ -39,11 +39,11 @@ export class ProductEntity extends VersionedOrmEntity {
   })
   status!: ProductStatus;
 
-  @Column({ name: 'category_id', type: 'uuid' })
-  categoryId!: string;
+  @Column({ name: 'category_id', type: 'integer' })
+  categoryId!: number;
 
-  @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
-  createdById!: string | null;
+  @Column({ name: 'created_by_id', type: 'integer', nullable: true })
+  createdById!: number | null;
 
   @ManyToOne(() => CategoryEntity, (category) => category.products, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'category_id' })

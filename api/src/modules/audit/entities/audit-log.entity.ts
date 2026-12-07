@@ -14,11 +14,11 @@ import { UserEntity } from '@/modules/auth/entities/user.entity';
 @Index(['actorId'])
 @Index(['createdAt'])
 export class AuditLogEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
-  @Column({ name: 'actor_id', type: 'uuid', nullable: true })
-  actorId!: string | null;
+  @Column({ name: 'actor_id', type: 'int', nullable: true })
+  actorId!: number | null;
 
   @Column({ type: 'varchar', length: 100 })
   action!: string;

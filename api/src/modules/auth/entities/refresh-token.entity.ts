@@ -7,8 +7,8 @@ import { UserEntity } from './user.entity';
 @Index(['familyId'])
 @Index(['expiresAt'])
 export class RefreshTokenEntity extends BaseOrmEntity {
-  @Column({ name: 'user_id', type: 'uuid' })
-  userId!: string;
+  @Column({ name: 'user_id', type: 'int' })
+  userId!: number;
 
   @Column({ name: 'token_hash', type: 'varchar', length: 128, unique: true })
   tokenHash!: string;

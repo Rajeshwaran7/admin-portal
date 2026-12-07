@@ -11,7 +11,7 @@ import type {
 export type DbClient = EntityManager;
 
 export interface IReadRepository<TEntity extends ObjectLiteral> {
-  findById(id: string, tx?: DbClient): Promise<TEntity | null>;
+  findById(id: number, tx?: DbClient): Promise<TEntity | null>;
   findOne(where: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<TEntity | null>;
   count(where?: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<number>;
 }
@@ -19,8 +19,8 @@ export interface IReadRepository<TEntity extends ObjectLiteral> {
 export interface IWriteRepository<TEntity extends ObjectLiteral> {
   create(data: DeepPartial<TEntity>, tx?: DbClient): Promise<TEntity>;
   save(entity: TEntity, tx?: DbClient): Promise<TEntity>;
-  softDeleteById(id: string, tx?: DbClient): Promise<void>;
-  deleteById(id: string, tx?: DbClient): Promise<void>;
+  softDeleteById(id: number, tx?: DbClient): Promise<void>;
+  deleteById(id: number, tx?: DbClient): Promise<void>;
 }
 
 export interface IRepository<TEntity extends ObjectLiteral>
@@ -31,7 +31,7 @@ export interface IRepository<TEntity extends ObjectLiteral>
  * Repository<T> resolution and reusable CRUD primitives.
  */
 export abstract class BaseRepository<
-  TEntity extends ObjectLiteral & { id: string },
+  TEntity extends ObjectLiteral & { id: number },
 > implements IRepository<TEntity> {
   protected constructor(
     protected readonly dataSource: DataSource,
@@ -43,7 +43,7 @@ export abstract class BaseRepository<
     return manager.getRepository(this.entityTarget);
   }
 
-  async findById(id: string, tx?: DbClient): Promise<TEntity | null> {
+  async findById(id: number, tx?: DbClient): Promise<TEntity | null> {
     return this.getRepo(tx).findOne({
       where: { id } as FindOptionsWhere<TEntity>,
     });
@@ -67,11 +67,11 @@ export abstract class BaseRepository<
     return this.getRepo(tx).save(entity);
   }
 
-  async softDeleteById(id: string, tx?: DbClient): Promise<void> {
+  async softDeleteById(id: number, tx?: DbClient): Promise<void> {
     await this.getRepo(tx).softDelete(id);
   }
 
-  async deleteById(id: string, tx?: DbClient): Promise<void> {
+  async deleteById(id: number, tx?: DbClient): Promise<void> {
     await this.getRepo(tx).delete(id);
   }
 }
