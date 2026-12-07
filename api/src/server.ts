@@ -1,13 +1,16 @@
+import 'reflect-metadata';
 import type { Server } from 'node:http';
 import { createApp } from '@/app';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { createContainer } from '@/container';
-import { disconnectDatabase } from '@/infrastructure/database/prisma.client';
+import { disconnectDatabase, initializeDatabase } from '@/infrastructure/database/data-source';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-function bootstrap(): void {
+async function bootstrap(): Promise<void> {
+  await initializeDatabase();
+
   const container = createContainer();
   const app = createApp(container);
 
@@ -65,4 +68,7 @@ function bootstrap(): void {
   });
 }
 
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  logger.fatal({ err: error }, 'Failed to bootstrap application');
+  process.exit(1);
+});

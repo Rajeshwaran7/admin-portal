@@ -50,6 +50,20 @@ export const openApiSpec: JsonObject = {
           },
         },
       },
+      ProductVariant: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          sku: { type: 'string', example: 'ENT-CLOUD-001-STD' },
+          name: { type: 'string', example: 'Standard Cluster' },
+          attributes: { type: 'object', additionalProperties: true },
+          priceCents: { type: 'integer', example: 49900 },
+          stockQuantity: { type: 'integer', example: 100 },
+          isDefault: { type: 'boolean', example: true },
+          inStock: { type: 'boolean', example: true },
+          version: { type: 'integer', example: 1 },
+        },
+      },
       Product: {
         type: 'object',
         properties: {
@@ -57,12 +71,23 @@ export const openApiSpec: JsonObject = {
           sku: { type: 'string', example: 'ENT-CLOUD-001' },
           name: { type: 'string', example: 'Enterprise Cloud Gateway' },
           description: { type: 'string', nullable: true },
-          priceCents: { type: 'integer', example: 49900 },
+          basePriceCents: { type: 'integer', example: 49900 },
           currency: { type: 'string', example: 'USD' },
-          stockQuantity: { type: 'integer', example: 100 },
-          category: { type: 'string', example: 'Infrastructure' },
           status: { type: 'string', enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'] },
           version: { type: 'integer', example: 1 },
+          totalStock: { type: 'integer', example: 125 },
+          category: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              slug: { type: 'string', example: 'infrastructure' },
+              name: { type: 'string', example: 'Infrastructure' },
+            },
+          },
+          variants: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/ProductVariant' },
+          },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
         },
@@ -187,7 +212,8 @@ export const openApiSpec: JsonObject = {
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
           { name: 'cursor', in: 'query', schema: { type: 'string' } },
           { name: 'search', in: 'query', schema: { type: 'string' } },
-          { name: 'category', in: 'query', schema: { type: 'string' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'categorySlug', in: 'query', schema: { type: 'string' } },
           {
             name: 'status',
             in: 'query',
@@ -196,7 +222,7 @@ export const openApiSpec: JsonObject = {
           {
             name: 'sortBy',
             in: 'query',
-            schema: { type: 'string', enum: ['createdAt', 'name', 'priceCents', 'stockQuantity'] },
+            schema: { type: 'string', enum: ['createdAt', 'name', 'basePriceCents'] },
           },
           { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'] } },
         ],
@@ -250,6 +276,55 @@ export const openApiSpec: JsonObject = {
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
         ],
         responses: { '200': { description: 'Deleted' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/api/v1/products/{id}/variants': {
+      post: {
+        tags: ['Products'],
+        summary: 'Add a SKU variant to a product',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '201': { description: 'Variant added' },
+          '409': { description: 'Variant SKU exists' },
+        },
+      },
+    },
+    '/api/v1/products/{id}/variants/{variantId}': {
+      patch: {
+        tags: ['Products'],
+        summary: 'Update a product variant with optimistic locking',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          {
+            name: 'variantId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          '200': { description: 'Variant updated' },
+          '409': { description: 'Version conflict' },
+        },
+      },
+      delete: {
+        tags: ['Products'],
+        summary: 'Soft-delete a product variant',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          {
+            name: 'variantId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: { '200': { description: 'Variant deleted' } },
       },
     },
   },

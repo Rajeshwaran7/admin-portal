@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import type { RefreshToken } from '@prisma/client';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
@@ -7,25 +6,25 @@ import { createContainer } from '@/container';
 import { InMemoryCacheService } from '@/infrastructure/cache/memory.cache';
 import type { IUnitOfWork } from '@/infrastructure/database/unit-of-work';
 import { InMemoryJobQueue } from '@/infrastructure/queue/memory.queue';
-import type {
-  IAuthRepository,
-  SaveRefreshTokenInput,
-  UserWithRolesAndPermissions,
-} from '@/modules/auth/auth.repository';
-import type { IProductRepository } from '@/modules/products/product.repository';
+import type { IAuthRepository, SaveRefreshTokenInput } from '@/modules/auth/auth.interface';
+import { PermissionEntity } from '@/modules/auth/entities/permission.entity';
+import { RefreshTokenEntity } from '@/modules/auth/entities/refresh-token.entity';
+import { RoleEntity } from '@/modules/auth/entities/role.entity';
+import { UserEntity } from '@/modules/auth/entities/user.entity';
+import type { IProductRepository } from '@/modules/products/product.interface';
 
 class InMemoryAuthRepo implements IAuthRepository {
-  private users = new Map<string, UserWithRolesAndPermissions>();
-  private tokens = new Map<string, RefreshToken>();
+  private users = new Map<string, UserEntity>();
+  private tokens = new Map<string, RefreshTokenEntity>();
 
-  async findUserByEmailWithAccess(email: string): Promise<UserWithRolesAndPermissions | null> {
+  async findUserByEmailWithAccess(email: string): Promise<UserEntity | null> {
     for (const u of this.users.values()) {
       if (u.email === email) return u;
     }
     return null;
   }
 
-  async findUserByIdWithAccess(id: string): Promise<UserWithRolesAndPermissions | null> {
+  async findUserByIdWithAccess(id: string): Promise<UserEntity | null> {
     return this.users.get(id) ?? null;
   }
 
@@ -34,60 +33,61 @@ class InMemoryAuthRepo implements IAuthRepository {
     passwordHash: string;
     firstName: string;
     lastName: string;
-  }): Promise<UserWithRolesAndPermissions> {
-    const user: UserWithRolesAndPermissions = {
-      id: crypto.randomUUID(),
-      email: data.email,
-      passwordHash: data.passwordHash,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      isActive: true,
-      lastLoginAt: null,
-      version: 1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      roles: [
-        {
-          role: {
-            name: 'USER',
-            permissions: [{ permission: { code: 'products:read' } }],
-          },
-        },
-      ],
-    };
+  }): Promise<UserEntity> {
+    const perm = new PermissionEntity();
+    perm.id = 'perm-read';
+    perm.code = 'products:read';
+
+    const role = new RoleEntity();
+    role.id = 'role-user';
+    role.name = 'USER';
+    role.permissions = [perm];
+
+    const user = new UserEntity();
+    user.id = crypto.randomUUID();
+    user.email = data.email;
+    user.passwordHash = data.passwordHash;
+    user.firstName = data.firstName;
+    user.lastName = data.lastName;
+    user.isActive = true;
+    user.lastLoginAt = null;
+    user.version = 1;
+    user.createdAt = new Date();
+    user.updatedAt = new Date();
+    user.deletedAt = null;
+    user.roles = [role];
+
     this.users.set(user.id, user);
     return user;
   }
 
-  async updateLastLogin(userId: string): Promise<void> {
-    const u = this.users.get(userId);
-    if (u) u.lastLoginAt = new Date();
-  }
+  async updateLastLogin(): Promise<void> {}
 
   async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
-    const u = this.users.get(userId);
-    if (u) u.passwordHash = passwordHash;
+    const existing = this.users.get(userId);
+    if (existing) {
+      existing.passwordHash = passwordHash;
+    }
   }
 
-  async saveRefreshToken(data: SaveRefreshTokenInput): Promise<RefreshToken> {
-    const rec: RefreshToken = {
-      id: crypto.randomUUID(),
-      userId: data.userId,
-      tokenHash: data.tokenHash,
-      familyId: data.familyId,
-      expiresAt: data.expiresAt,
-      revokedAt: null,
-      replacedByTokenHash: null,
-      ipAddress: data.ipAddress ?? null,
-      userAgent: data.userAgent ?? null,
-      createdAt: new Date(),
-    };
+  async saveRefreshToken(data: SaveRefreshTokenInput): Promise<RefreshTokenEntity> {
+    const rec = new RefreshTokenEntity();
+    rec.id = crypto.randomUUID();
+    rec.userId = data.userId;
+    rec.tokenHash = data.tokenHash;
+    rec.familyId = data.familyId;
+    rec.expiresAt = data.expiresAt;
+    rec.revokedAt = null;
+    rec.replacedByTokenHash = null;
+    rec.ipAddress = data.ipAddress ?? null;
+    rec.userAgent = data.userAgent ?? null;
+    rec.createdAt = new Date();
+    rec.updatedAt = new Date();
     this.tokens.set(rec.tokenHash, rec);
     return rec;
   }
 
-  async findRefreshTokenByHash(tokenHash: string): Promise<RefreshToken | null> {
+  async findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenEntity | null> {
     return this.tokens.get(tokenHash) ?? null;
   }
 
@@ -123,8 +123,12 @@ class InMemoryAuthRepo implements IAuthRepository {
 
 describe('Auth flow E2E', () => {
   function setup() {
+    const auditRepo = {
+      create: (data: unknown) => data,
+      save: async () => ({}),
+    };
     const uow: IUnitOfWork = {
-      execute: async (work) => work({ auditLog: { create: async () => ({}) } } as never),
+      execute: async (work) => work({ getRepository: () => auditRepo } as never),
     };
     const container = createContainer({
       cacheService: new InMemoryCacheService(),
@@ -148,6 +152,7 @@ describe('Auth flow E2E', () => {
 
     expect(regRes.status).toBe(201);
     expect(regRes.body.data.user.roles).toEqual(['USER']);
+    expect(regRes.body.data.user.fullName).toBe('Alice Smith');
     const initialRefresh = regRes.body.data.tokens.refreshToken as string;
 
     const meRes = await request(app)
@@ -156,7 +161,6 @@ describe('Auth flow E2E', () => {
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.email).toBe('alice@enterprise.local');
 
-    // Rotate refresh token
     const refreshRes = await request(app)
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: initialRefresh });
@@ -164,13 +168,11 @@ describe('Auth flow E2E', () => {
     const rotatedRefresh = refreshRes.body.data.tokens.refreshToken as string;
     expect(rotatedRefresh).not.toBe(initialRefresh);
 
-    // Reusing initialRefresh should be detected and revoke the entire family
     const reuseRes = await request(app)
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: initialRefresh });
     expect(reuseRes.status).toBe(401);
 
-    // Rotated token should now also be revoked because family was compromised
     const compromisedRes = await request(app)
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: rotatedRefresh });

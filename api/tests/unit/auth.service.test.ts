@@ -1,39 +1,50 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ConflictError, UnauthorizedError } from '@/core/errors/http-errors';
-import { JwtTokenService } from '@/core/security/token-service';
 import type { IPasswordHasher } from '@/core/security/password-hasher';
+import { JwtTokenService } from '@/core/security/token-service';
 import type { IUnitOfWork } from '@/infrastructure/database/unit-of-work';
-import type { IAuthRepository, UserWithRolesAndPermissions } from '@/modules/auth/auth.repository';
+import type { IAuthRepository } from '@/modules/auth/auth.interface';
 import { AuthService } from '@/modules/auth/auth.service';
+import { PermissionEntity } from '@/modules/auth/entities/permission.entity';
+import { RefreshTokenEntity } from '@/modules/auth/entities/refresh-token.entity';
+import { RoleEntity } from '@/modules/auth/entities/role.entity';
+import { UserEntity } from '@/modules/auth/entities/user.entity';
 
-function makeUser(): UserWithRolesAndPermissions {
-  return {
-    id: '11111111-1111-4111-8111-111111111111',
-    email: 'jane@enterprise.local',
-    passwordHash: 'hashed-password',
-    firstName: 'Jane',
-    lastName: 'Doe',
-    isActive: true,
-    lastLoginAt: null,
-    version: 1,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    deletedAt: null,
-    roles: [
-      {
-        role: {
-          name: 'USER',
-          permissions: [{ permission: { code: 'products:read' } }],
-        },
-      },
-    ],
-  };
+function makeUserEntity(): UserEntity {
+  const perm = new PermissionEntity();
+  perm.id = 'perm-1';
+  perm.code = 'products:read';
+  perm.resource = 'products';
+  perm.action = 'read';
+
+  const role = new RoleEntity();
+  role.id = 'role-user';
+  role.name = 'USER';
+  role.permissions = [perm];
+
+  const user = new UserEntity();
+  user.id = '11111111-1111-4111-8111-111111111111';
+  user.email = 'jane@enterprise.local';
+  user.passwordHash = 'hashed-password';
+  user.firstName = 'Jane';
+  user.lastName = 'Doe';
+  user.isActive = true;
+  user.lastLoginAt = null;
+  user.version = 1;
+  user.createdAt = new Date();
+  user.updatedAt = new Date();
+  user.deletedAt = null;
+  user.roles = [role];
+  return user;
 }
 
 function createMocks() {
-  const auditCreate = vi.fn().mockResolvedValue({});
+  const auditRepo = {
+    create: vi.fn((data: unknown) => data),
+    save: vi.fn().mockResolvedValue({}),
+  };
   const unitOfWork: IUnitOfWork = {
-    execute: vi.fn(async (work) => work({ auditLog: { create: auditCreate } })),
+    execute: vi.fn(async (work) => work({ getRepository: () => auditRepo })),
   };
   const passwordHasher: IPasswordHasher = {
     hash: vi.fn().mockResolvedValue('hashed-password'),
@@ -62,9 +73,9 @@ function createMocks() {
 }
 
 describe('AuthService', () => {
-  it('registers a new user and persists hashed refresh token', async () => {
+  it('registers a new user, maps AuthUserResponseDto, and persists hashed refresh token', async () => {
     const mocks = createMocks();
-    const user = makeUser();
+    const user = makeUserEntity();
     vi.mocked(mocks.authRepository.findUserByEmailWithAccess).mockResolvedValue(null);
     vi.mocked(mocks.authRepository.createUserWithDefaultRole).mockResolvedValue(user);
 
@@ -83,6 +94,7 @@ describe('AuthService', () => {
     });
 
     expect(result.user.email).toBe('jane@enterprise.local');
+    expect(result.user.fullName).toBe('Jane Doe');
     expect(result.user.roles).toEqual(['USER']);
     expect(result.tokens.accessToken).toBeTruthy();
     expect(mocks.authRepository.saveRefreshToken).toHaveBeenCalledTimes(1);
@@ -90,7 +102,7 @@ describe('AuthService', () => {
 
   it('throws ConflictError when registering duplicate email', async () => {
     const mocks = createMocks();
-    vi.mocked(mocks.authRepository.findUserByEmailWithAccess).mockResolvedValue(makeUser());
+    vi.mocked(mocks.authRepository.findUserByEmailWithAccess).mockResolvedValue(makeUserEntity());
 
     const service = new AuthService(
       mocks.authRepository,
@@ -111,7 +123,7 @@ describe('AuthService', () => {
 
   it('detects refresh token reuse and revokes entire token family', async () => {
     const mocks = createMocks();
-    const user = makeUser();
+    const user = makeUserEntity();
     const pair = mocks.tokenService.issueTokenPair({
       userId: user.id,
       email: user.email,
@@ -120,18 +132,19 @@ describe('AuthService', () => {
       familyId: '22222222-2222-4222-8222-222222222222',
     });
 
-    vi.mocked(mocks.authRepository.findRefreshTokenByHash).mockResolvedValue({
-      id: 'tok-1',
-      userId: user.id,
-      tokenHash: mocks.tokenService.hashToken(pair.refreshToken),
-      familyId: '22222222-2222-4222-8222-222222222222',
-      expiresAt: new Date(Date.now() + 60_000),
-      revokedAt: new Date(),
-      replacedByTokenHash: 'some-next-hash',
-      ipAddress: null,
-      userAgent: null,
-      createdAt: new Date(),
-    });
+    const tokenEntity = new RefreshTokenEntity();
+    tokenEntity.id = 'tok-1';
+    tokenEntity.userId = user.id;
+    tokenEntity.tokenHash = mocks.tokenService.hashToken(pair.refreshToken);
+    tokenEntity.familyId = '22222222-2222-4222-8222-222222222222';
+    tokenEntity.expiresAt = new Date(Date.now() + 60_000);
+    tokenEntity.revokedAt = new Date();
+    tokenEntity.replacedByTokenHash = 'some-next-hash';
+    tokenEntity.ipAddress = null;
+    tokenEntity.userAgent = null;
+    tokenEntity.createdAt = new Date();
+
+    vi.mocked(mocks.authRepository.findRefreshTokenByHash).mockResolvedValue(tokenEntity);
 
     const service = new AuthService(
       mocks.authRepository,

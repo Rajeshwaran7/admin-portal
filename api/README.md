@@ -1,18 +1,22 @@
-# Enterprise Node.js, Express & TypeScript Backend Boilerplate
+# Enterprise Node.js, Express, TypeScript & TypeORM Backend Boilerplate
 
-A production-ready, modular, strictly typed backend foundation built with **Node.js**, **Express.js**, **TypeScript**, **Prisma ORM**, **PostgreSQL**, **Redis**, and **BullMQ**.
+A production-ready, modular, strictly typed backend foundation built with **Node.js**, **Express.js**, **TypeScript**, **TypeORM**, **PostgreSQL**, **Redis**, and **BullMQ**.
 
 ## Key Features
 
-- **Clean Layered Architecture**: Feature modules (`routes -> middlewares -> controllers -> services -> repositories -> infrastructure`) wired via an explicit Composition Root (`src/container.ts`).
+- **Class-Based TypeORM Entities & Relationships**:
+  - `UserEntity` ↔ `RoleEntity` ↔ `PermissionEntity` (Many-to-Many RBAC + permissions), `UserEntity` → `RefreshTokenEntity[]`, `UserEntity` → `AuditLogEntity[]`.
+  - `CategoryEntity` (self-referencing parent/child tree) → `ProductEntity[]` → `ProductVariantEntity[]`.
+  - Shared abstract base classes (`BaseOrmEntity`, `SoftDeletableOrmEntity`, `VersionedOrmEntity`).
+- **Clean Layered Architecture**: Feature modules (`routes -> middlewares -> controllers -> services -> repositories -> entities/mappers/dto`) wired via an explicit Composition Root (`src/container.ts`).
 - **Authentication & Security**:
   - Argon2id password hashing (`IPasswordHasher`).
   - Short-lived JWT Access Tokens + Rotating Refresh Tokens with **reuse detection** and token-family revocation.
   - RBAC (`requireRoles`) and fine-grained Permission-based authorization (`requirePermissions`).
   - OWASP hardening (`helmet`, strict CORS, body size limits, log redaction, rate limiting, allow-listed sorting).
 - **Enterprise Data & Resilience**:
-  - Prisma ORM + `pg.Pool` connection pooling + `PrismaUnitOfWork` atomic transactions + `AuditLog` trail.
-  - Optimistic concurrency control (`version` check returning `409 Conflict` on stale writes).
+  - TypeORM `DataSource` with `pg` connection pooling + `TypeOrmUnitOfWork` atomic `EntityManager` transactions + `AuditLogEntity` trail.
+  - Optimistic concurrency control (`@VersionColumn` + version check returning `409 Conflict` on stale writes).
   - `Idempotency-Key` middleware preventing duplicate mutations on retries.
   - Both offset and cursor-based pagination, filtering, search, and safe sorting.
   - Exponential backoff with full jitter (`withRetry`).
@@ -20,17 +24,18 @@ A production-ready, modular, strictly typed backend foundation built with **Node
 - **Observability & Operations**:
   - Structured Pino JSON logs enriched automatically via `AsyncLocalStorage` (`requestId`, `userId`).
   - `/health/live`, `/health/ready`, `/health/metrics` (Prometheus), and `/api-docs` (OpenAPI 3.0 / Swagger UI).
-  - Graceful shutdown draining HTTP connections, BullMQ workers, Redis, and PostgreSQL pools.
+  - Graceful shutdown draining HTTP connections, BullMQ workers, Redis, and TypeORM pools.
 
 ## Project Structure
 
 ```text
 src/
 ├── config/           # Zod env validation, Pino logger, OpenAPI spec
-├── core/             # Base classes, decorators, errors, HTTP helpers, retry, security
-├── infrastructure/   # Prisma + pg.Pool, UnitOfWork, Redis/Memory cache, BullMQ/Memory queue, Prometheus metrics
+├── core/             # Base ORM entities, repositories, decorators, errors, HTTP helpers, retry, security
+├── infrastructure/   # TypeORM DataSource, migrations, seeds, UnitOfWork, Redis/Memory cache, BullMQ/Memory queue, Prometheus metrics
 ├── middlewares/      # Context, logging, auth, RBAC, validation, rate limit, idempotency, error handler
-├── modules/          # Domain modules: auth, products (sample CRUD), health
+├── modules/          # Domain modules: auth, products (categories & variants), audit, health
+├── utils/            # Reusable string, object, and date utilities
 ├── jobs/             # Background job handlers
 ├── container.ts      # Dependency Injection Composition Root
 ├── app.ts            # Express app factory
@@ -57,9 +62,8 @@ docker compose up -d postgres redis
 
 ```bash
 npm install
-npm run prisma:generate
-npm run prisma:migrate:deploy
-npm run prisma:seed
+npm run migration:run
+npm run db:seed
 ```
 
 Default seeded admin account (development only — change immediately in production):
@@ -89,19 +93,10 @@ npm run dev
 | `npm run format:check` | Verify Prettier formatting |
 | `npm test` | Run unit, integration, and E2E tests (Vitest + Supertest) |
 | `npm run test:coverage` | Run tests with V8 coverage report |
+| `npm run migration:run` | Run pending TypeORM PostgreSQL migrations |
+| `npm run migration:revert` | Revert last TypeORM migration |
+| `npm run db:seed` | Seed roles, permissions, admin user, categories, and products |
 
 ## Architecture & Scalability Documentation
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for Mermaid architecture diagrams, design pattern justifications, and strategies for scaling to high traffic and millions of database records.
-
-## Deployment Guidelines
-
-1. Build and run the full stack with Docker Compose:
-   ```bash
-   docker compose up --build -d
-   ```
-2. In production (Kubernetes / ECS / Cloud Run):
-   - Set `NODE_ENV=production` and supply strong random 64+ character `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` via a secrets manager.
-   - Configure `REDIS_ENABLED=true` and `QUEUE_ENABLED=true` for shared rate limits, distributed idempotency locks, caching, and BullMQ workers.
-   - Wire Kubernetes `livenessProbe` to `/health/live` and `readinessProbe` to `/health/ready`.
-   - Scrape `/health/metrics` with Prometheus and ship JSON stdout logs to your log aggregator.

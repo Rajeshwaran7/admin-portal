@@ -5,9 +5,12 @@ import { validate } from '@/middlewares/validate.middleware';
 import type { ProductController } from './product.controller';
 import {
   createProductSchema,
+  createProductVariantSchema,
   listProductsQuerySchema,
   productIdParamsSchema,
   updateProductSchema,
+  updateProductVariantSchema,
+  variantParamsSchema,
 } from './product.schema';
 
 export function createProductRouter(
@@ -53,6 +56,29 @@ export function createProductRouter(
     requirePermissions('products:delete'),
     validate({ params: productIdParamsSchema }),
     asyncHandler((req, res) => controller.delete(req, res)),
+  );
+
+  // Nested ProductVariant resource routes
+  router.post(
+    '/:id/variants',
+    requirePermissions('products:update'),
+    idempotencyMiddleware,
+    validate({ params: productIdParamsSchema, body: createProductVariantSchema }),
+    asyncHandler((req, res) => controller.addVariant(req, res)),
+  );
+
+  router.patch(
+    '/:id/variants/:variantId',
+    requirePermissions('products:update'),
+    validate({ params: variantParamsSchema, body: updateProductVariantSchema }),
+    asyncHandler((req, res) => controller.updateVariant(req, res)),
+  );
+
+  router.delete(
+    '/:id/variants/:variantId',
+    requirePermissions('products:update'),
+    validate({ params: variantParamsSchema }),
+    asyncHandler((req, res) => controller.deleteVariant(req, res)),
   );
 
   return router;

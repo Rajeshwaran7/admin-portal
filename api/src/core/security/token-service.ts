@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '@/config/env';
 import { UnauthorizedError } from '@/core/errors/http-errors';
+import { parseDurationToMs } from '@/utils/date.util';
 
 export interface AccessTokenPayload {
   sub: string;
@@ -38,20 +39,6 @@ export interface ITokenService {
   verifyAccessToken(token: string): AccessTokenPayload;
   verifyRefreshToken(token: string): RefreshTokenPayload;
   hashToken(rawToken: string): string;
-}
-
-function parseDurationToMs(duration: string): number {
-  const match = /^(\d+)([smhd])$/.exec(duration.trim());
-  if (!match) return 7 * 24 * 60 * 60 * 1000;
-  const value = Number(match[1]);
-  const unit = match[2];
-  const multipliers: Record<string, number> = {
-    s: 1000,
-    m: 60 * 1000,
-    h: 60 * 60 * 1000,
-    d: 24 * 60 * 60 * 1000,
-  };
-  return value * (multipliers[unit ?? 'd'] ?? 86400000);
 }
 
 export class JwtTokenService implements ITokenService {

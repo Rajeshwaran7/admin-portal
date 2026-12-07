@@ -1,31 +1,31 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
-import type { DbClient } from '@/core/abstractions/base.repository';
+import type { DataSource, EntityManager } from 'typeorm';
+import type { IsolationLevel } from 'typeorm/driver/types/IsolationLevel';
 
 export interface TransactionOptions {
-  maxWaitMs?: number;
-  timeoutMs?: number;
-  isolationLevel?: Prisma.TransactionIsolationLevel;
+  isolationLevel?: IsolationLevel;
 }
 
 /**
  * Unit of Work abstraction ensuring multi-repository operations execute
- * inside a single atomic database transaction.
+ * inside a single atomic TypeORM EntityManager transaction.
  */
 export interface IUnitOfWork {
-  execute<T>(work: (tx: DbClient) => Promise<T>, options?: TransactionOptions): Promise<T>;
+  execute<T>(
+    work: (manager: EntityManager) => Promise<T>,
+    options?: TransactionOptions,
+  ): Promise<T>;
 }
 
-export class PrismaUnitOfWork implements IUnitOfWork {
-  constructor(private readonly prisma: PrismaClient) {}
+export class TypeOrmUnitOfWork implements IUnitOfWork {
+  constructor(private readonly dataSource: DataSource) {}
 
   async execute<T>(
-    work: (tx: DbClient) => Promise<T>,
+    work: (manager: EntityManager) => Promise<T>,
     options: TransactionOptions = {},
   ): Promise<T> {
-    return this.prisma.$transaction(async (tx) => work(tx), {
-      maxWait: options.maxWaitMs ?? 5000,
-      timeout: options.timeoutMs ?? 15000,
-      isolationLevel: options.isolationLevel ?? Prisma.TransactionIsolationLevel.ReadCommitted,
-    });
+    return this.dataSource.transaction(
+      options.isolationLevel ?? 'READ COMMITTED',
+      async (manager) => work(manager),
+    );
   }
 }

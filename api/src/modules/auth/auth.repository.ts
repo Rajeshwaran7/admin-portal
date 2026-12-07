@@ -1,156 +1,99 @@
-import type { PrismaClient, RefreshToken, User } from '@prisma/client';
+import { IsNull, type DataSource, type EntityManager, type Repository } from 'typeorm';
 import type { DbClient } from '@/core/abstractions/base.repository';
-
-export interface UserWithRolesAndPermissions extends User {
-  roles: Array<{
-    role: {
-      name: string;
-      permissions: Array<{
-        permission: {
-          code: string;
-        };
-      }>;
-    };
-  }>;
-}
-
-export interface SaveRefreshTokenInput {
-  userId: string;
-  tokenHash: string;
-  familyId: string;
-  expiresAt: Date;
-  ipAddress?: string;
-  userAgent?: string;
-}
-
-export interface IAuthRepository {
-  findUserByEmailWithAccess(
-    email: string,
-    tx?: DbClient,
-  ): Promise<UserWithRolesAndPermissions | null>;
-  findUserByIdWithAccess(id: string, tx?: DbClient): Promise<UserWithRolesAndPermissions | null>;
-  createUserWithDefaultRole(
-    data: { email: string; passwordHash: string; firstName: string; lastName: string },
-    tx?: DbClient,
-  ): Promise<UserWithRolesAndPermissions>;
-  updateLastLogin(userId: string, tx?: DbClient): Promise<void>;
-  updatePasswordHash(userId: string, passwordHash: string, tx?: DbClient): Promise<void>;
-  saveRefreshToken(data: SaveRefreshTokenInput, tx?: DbClient): Promise<RefreshToken>;
-  findRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<RefreshToken | null>;
-  revokeAndReplaceRefreshToken(
-    oldTokenId: string,
-    replacedByTokenHash: string,
-    tx?: DbClient,
-  ): Promise<void>;
-  revokeRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<void>;
-  revokeTokenFamily(familyId: string, tx?: DbClient): Promise<void>;
-  revokeAllUserTokens(userId: string, tx?: DbClient): Promise<void>;
-}
-
-const accessInclude = {
-  roles: {
-    include: {
-      role: {
-        include: {
-          permissions: {
-            include: {
-              permission: true,
-            },
-          },
-        },
-      },
-    },
-  },
-} as const;
+import type { IAuthRepository, SaveRefreshTokenInput } from './auth.interface';
+import { RefreshTokenEntity } from './entities/refresh-token.entity';
+import { RoleEntity } from './entities/role.entity';
+import { UserEntity } from './entities/user.entity';
 
 export class AuthRepository implements IAuthRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly dataSource: DataSource) {}
 
-  private client(tx?: DbClient): PrismaClient | DbClient {
-    return tx ?? this.prisma;
+  private manager(tx?: DbClient): EntityManager {
+    return tx ?? this.dataSource.manager;
   }
 
-  async findUserByEmailWithAccess(
-    email: string,
-    tx?: DbClient,
-  ): Promise<UserWithRolesAndPermissions | null> {
-    return this.client(tx).user.findFirst({
-      where: { email, deletedAt: null },
-      include: accessInclude,
+  private userRepo(tx?: DbClient): Repository<UserEntity> {
+    return this.manager(tx).getRepository(UserEntity);
+  }
+
+  private roleRepo(tx?: DbClient): Repository<RoleEntity> {
+    return this.manager(tx).getRepository(RoleEntity);
+  }
+
+  private tokenRepo(tx?: DbClient): Repository<RefreshTokenEntity> {
+    return this.manager(tx).getRepository(RefreshTokenEntity);
+  }
+
+  async findUserByEmailWithAccess(email: string, tx?: DbClient): Promise<UserEntity | null> {
+    return this.userRepo(tx).findOne({
+      where: { email },
+      relations: { roles: { permissions: true } },
     });
   }
 
-  async findUserByIdWithAccess(
-    id: string,
-    tx?: DbClient,
-  ): Promise<UserWithRolesAndPermissions | null> {
-    return this.client(tx).user.findFirst({
-      where: { id, deletedAt: null },
-      include: accessInclude,
+  async findUserByIdWithAccess(id: string, tx?: DbClient): Promise<UserEntity | null> {
+    return this.userRepo(tx).findOne({
+      where: { id },
+      relations: { roles: { permissions: true } },
     });
   }
 
   async createUserWithDefaultRole(
     data: { email: string; passwordHash: string; firstName: string; lastName: string },
     tx?: DbClient,
-  ): Promise<UserWithRolesAndPermissions> {
-    const db = this.client(tx);
-    const defaultRole = await db.role.upsert({
+  ): Promise<UserEntity> {
+    const roles = this.roleRepo(tx);
+    let defaultRole = await roles.findOne({
       where: { name: 'USER' },
-      update: {},
-      create: { name: 'USER', description: 'Standard user role' },
+      relations: { permissions: true },
+    });
+    if (!defaultRole) {
+      defaultRole = await roles.save(
+        roles.create({ name: 'USER', description: 'Standard user role', permissions: [] }),
+      );
+    }
+
+    const users = this.userRepo(tx);
+    const created = users.create({
+      email: data.email,
+      passwordHash: data.passwordHash,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      roles: [defaultRole],
     });
 
-    return db.user.create({
-      data: {
-        email: data.email,
-        passwordHash: data.passwordHash,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        roles: {
-          create: {
-            roleId: defaultRole.id,
-          },
-        },
-      },
-      include: accessInclude,
-    });
+    const saved = await users.save(created);
+    const reloaded = await this.findUserByIdWithAccess(saved.id, tx);
+    return reloaded ?? saved;
   }
 
   async updateLastLogin(userId: string, tx?: DbClient): Promise<void> {
-    await this.client(tx).user.update({
-      where: { id: userId },
-      data: { lastLoginAt: new Date() },
-    });
+    await this.userRepo(tx).update({ id: userId }, { lastLoginAt: new Date() });
   }
 
   async updatePasswordHash(userId: string, passwordHash: string, tx?: DbClient): Promise<void> {
-    await this.client(tx).user.update({
-      where: { id: userId },
-      data: {
-        passwordHash,
-        version: { increment: 1 },
-      },
-    });
+    await this.userRepo(tx).increment({ id: userId }, 'version', 1);
+    await this.userRepo(tx).update({ id: userId }, { passwordHash });
   }
 
-  async saveRefreshToken(data: SaveRefreshTokenInput, tx?: DbClient): Promise<RefreshToken> {
-    return this.client(tx).refreshToken.create({
-      data: {
-        userId: data.userId,
-        tokenHash: data.tokenHash,
-        familyId: data.familyId,
-        expiresAt: data.expiresAt,
-        ipAddress: data.ipAddress,
-        userAgent: data.userAgent,
-      },
+  async saveRefreshToken(data: SaveRefreshTokenInput, tx?: DbClient): Promise<RefreshTokenEntity> {
+    const repo = this.tokenRepo(tx);
+    const entity = repo.create({
+      userId: data.userId,
+      tokenHash: data.tokenHash,
+      familyId: data.familyId,
+      expiresAt: data.expiresAt,
+      ipAddress: data.ipAddress ?? null,
+      userAgent: data.userAgent ?? null,
     });
+    return repo.save(entity);
   }
 
-  async findRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<RefreshToken | null> {
-    return this.client(tx).refreshToken.findUnique({
-      where: { tokenHash },
-    });
+  async findRefreshTokenByHash(
+    tokenHash: string,
+    tx?: DbClient,
+  ): Promise<RefreshTokenEntity | null> {
+    return this.tokenRepo(tx).findOne({ where: { tokenHash } });
   }
 
   async revokeAndReplaceRefreshToken(
@@ -158,33 +101,21 @@ export class AuthRepository implements IAuthRepository {
     replacedByTokenHash: string,
     tx?: DbClient,
   ): Promise<void> {
-    await this.client(tx).refreshToken.update({
-      where: { id: oldTokenId },
-      data: {
-        revokedAt: new Date(),
-        replacedByTokenHash,
-      },
-    });
+    await this.tokenRepo(tx).update(
+      { id: oldTokenId },
+      { revokedAt: new Date(), replacedByTokenHash },
+    );
   }
 
   async revokeRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<void> {
-    await this.client(tx).refreshToken.updateMany({
-      where: { tokenHash, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.tokenRepo(tx).update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 
   async revokeTokenFamily(familyId: string, tx?: DbClient): Promise<void> {
-    await this.client(tx).refreshToken.updateMany({
-      where: { familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.tokenRepo(tx).update({ familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 
   async revokeAllUserTokens(userId: string, tx?: DbClient): Promise<void> {
-    await this.client(tx).refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.tokenRepo(tx).update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 }

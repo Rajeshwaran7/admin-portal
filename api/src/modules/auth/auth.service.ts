@@ -5,19 +5,22 @@ import { ConflictError, NotFoundError, UnauthorizedError } from '@/core/errors/h
 import type { IPasswordHasher } from '@/core/security/password-hasher';
 import type { ITokenService } from '@/core/security/token-service';
 import type { IUnitOfWork } from '@/infrastructure/database/unit-of-work';
-import type { IAuthRepository, UserWithRolesAndPermissions } from './auth.repository';
+import { AuditLogEntity } from '@/modules/audit/entities/audit-log.entity';
+import { isExpired, normalizeEmail } from '@/utils';
+import type { IAuthRepository, IAuthService } from './auth.interface';
 import type {
-  AuthResult,
-  AuthUserView,
-  ChangePasswordInput,
-  LoginInput,
-  LogoutInput,
-  RefreshInput,
-  RegisterInput,
+  AuthResponseDto,
+  AuthUserResponseDto,
+  ChangePasswordRequestDto,
+  LoginRequestDto,
+  LogoutRequestDto,
+  RefreshTokenRequestDto,
+  RegisterRequestDto,
   RequestMetadata,
-} from './auth.types';
+} from './dto/auth.dto';
+import { authMapper } from './mappers/auth.mapper';
 
-export class AuthService extends BaseService {
+export class AuthService extends BaseService implements IAuthService {
   constructor(
     private readonly authRepository: IAuthRepository,
     private readonly passwordHasher: IPasswordHasher,
@@ -27,29 +30,9 @@ export class AuthService extends BaseService {
     super('AuthService');
   }
 
-  private mapUserToView(user: UserWithRolesAndPermissions): AuthUserView {
-    const roles = user.roles.map((ur) => ur.role.name);
-    const permissionSet = new Set<string>();
-    for (const ur of user.roles) {
-      for (const rp of ur.role.permissions) {
-        permissionSet.add(rp.permission.code);
-      }
-    }
-
-    return {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      isActive: user.isActive,
-      roles,
-      permissions: Array.from(permissionSet),
-      createdAt: user.createdAt,
-    };
-  }
-
-  async register(input: RegisterInput, meta: RequestMetadata = {}): Promise<AuthResult> {
-    const existing = await this.authRepository.findUserByEmailWithAccess(input.email);
+  async register(input: RegisterRequestDto, meta: RequestMetadata = {}): Promise<AuthResponseDto> {
+    const email = normalizeEmail(input.email);
+    const existing = await this.authRepository.findUserByEmailWithAccess(email);
     if (existing) {
       throw new ConflictError('An account with this email already exists');
     }
@@ -57,51 +40,51 @@ export class AuthService extends BaseService {
     const passwordHash = await this.passwordHasher.hash(input.password);
     const familyId = crypto.randomUUID();
 
-    const { userView, tokens } = await this.unitOfWork.execute(async (tx) => {
-      const createdUser = await this.authRepository.createUserWithDefaultRole(
+    const { userDto, tokens } = await this.unitOfWork.execute(async (manager) => {
+      const userEntity = await this.authRepository.createUserWithDefaultRole(
         {
-          email: input.email,
+          email,
           passwordHash,
           firstName: input.firstName,
           lastName: input.lastName,
         },
-        tx,
+        manager,
       );
 
-      const userView = this.mapUserToView(createdUser);
       const tokenPair = this.tokenService.issueTokenPair({
-        userId: userView.id,
-        email: userView.email,
-        roles: userView.roles,
-        permissions: userView.permissions,
+        userId: userEntity.id,
+        email: userEntity.email,
+        roles: userEntity.roleNames,
+        permissions: userEntity.permissionCodes,
         familyId,
       });
 
       await this.authRepository.saveRefreshToken(
         {
-          userId: userView.id,
+          userId: userEntity.id,
           tokenHash: this.tokenService.hashToken(tokenPair.refreshToken),
           familyId,
           expiresAt: tokenPair.refreshTokenExpiresAt,
           ipAddress: meta.ipAddress,
           userAgent: meta.userAgent,
         },
-        tx,
+        manager,
       );
 
-      await tx.auditLog.create({
-        data: {
-          actorId: userView.id,
+      const auditRepo = manager.getRepository(AuditLogEntity);
+      await auditRepo.save(
+        auditRepo.create({
+          actorId: userEntity.id,
           action: 'USER_REGISTERED',
           entityType: 'User',
-          entityId: userView.id,
-          requestId: requestContext.getRequestId(),
-          metadata: { email: userView.email },
-        },
-      });
+          entityId: userEntity.id,
+          requestId: requestContext.getRequestId() ?? null,
+          metadata: { email: userEntity.email },
+        }),
+      );
 
       return {
-        userView,
+        userDto: authMapper.toResponseDto(userEntity),
         tokens: {
           accessToken: tokenPair.accessToken,
           refreshToken: tokenPair.refreshToken,
@@ -111,53 +94,54 @@ export class AuthService extends BaseService {
       };
     });
 
-    this.log.info({ userId: userView.id }, 'User registered');
-    return { user: userView, tokens };
+    this.log.info({ userId: userDto.id }, 'User registered');
+    return { user: userDto, tokens };
   }
 
-  async login(input: LoginInput, meta: RequestMetadata = {}): Promise<AuthResult> {
-    const user = await this.authRepository.findUserByEmailWithAccess(input.email);
-    if (!user) {
+  async login(input: LoginRequestDto, meta: RequestMetadata = {}): Promise<AuthResponseDto> {
+    const email = normalizeEmail(input.email);
+    const userEntity = await this.authRepository.findUserByEmailWithAccess(email);
+    if (!userEntity) {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    if (!user.isActive) {
-      throw new UnauthorizedError('User account is deactivated');
-    }
+    userEntity.ensureActive();
 
-    const isPasswordValid = await this.passwordHasher.verify(input.password, user.passwordHash);
+    const isPasswordValid = await this.passwordHasher.verify(
+      input.password,
+      userEntity.passwordHash,
+    );
     if (!isPasswordValid) {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    const userView = this.mapUserToView(user);
     const familyId = crypto.randomUUID();
     const tokenPair = this.tokenService.issueTokenPair({
-      userId: userView.id,
-      email: userView.email,
-      roles: userView.roles,
-      permissions: userView.permissions,
+      userId: userEntity.id,
+      email: userEntity.email,
+      roles: userEntity.roleNames,
+      permissions: userEntity.permissionCodes,
       familyId,
     });
 
-    await this.unitOfWork.execute(async (tx) => {
-      await this.authRepository.updateLastLogin(userView.id, tx);
+    await this.unitOfWork.execute(async (manager) => {
+      await this.authRepository.updateLastLogin(userEntity.id, manager);
       await this.authRepository.saveRefreshToken(
         {
-          userId: userView.id,
+          userId: userEntity.id,
           tokenHash: this.tokenService.hashToken(tokenPair.refreshToken),
           familyId,
           expiresAt: tokenPair.refreshTokenExpiresAt,
           ipAddress: meta.ipAddress,
           userAgent: meta.userAgent,
         },
-        tx,
+        manager,
       );
     });
 
-    this.log.info({ userId: userView.id }, 'User authenticated');
+    this.log.info({ userId: userEntity.id }, 'User authenticated');
     return {
-      user: userView,
+      user: authMapper.toResponseDto(userEntity),
       tokens: {
         accessToken: tokenPair.accessToken,
         refreshToken: tokenPair.refreshToken,
@@ -167,11 +151,10 @@ export class AuthService extends BaseService {
     };
   }
 
-  /**
-   * Rotates a valid refresh token and detects token reuse.
-   * If a previously rotated/revoked token is replayed, the entire token family is revoked.
-   */
-  async refreshTokens(input: RefreshInput, meta: RequestMetadata = {}): Promise<AuthResult> {
+  async refreshTokens(
+    input: RefreshTokenRequestDto,
+    meta: RequestMetadata = {},
+  ): Promise<AuthResponseDto> {
     const decoded = this.tokenService.verifyRefreshToken(input.refreshToken);
     const tokenHash = this.tokenService.hashToken(input.refreshToken);
     const storedToken = await this.authRepository.findRefreshTokenByHash(tokenHash);
@@ -189,42 +172,46 @@ export class AuthService extends BaseService {
       throw new UnauthorizedError('Refresh token reuse detected; session revoked');
     }
 
-    if (storedToken.expiresAt.getTime() <= Date.now()) {
+    if (isExpired(storedToken.expiresAt)) {
       throw new UnauthorizedError('Refresh token has expired');
     }
 
-    const user = await this.authRepository.findUserByIdWithAccess(decoded.sub);
-    if (!user || !user.isActive) {
+    const userEntity = await this.authRepository.findUserByIdWithAccess(decoded.sub);
+    if (!userEntity) {
       throw new UnauthorizedError('User account is unavailable');
     }
+    userEntity.ensureActive();
 
-    const userView = this.mapUserToView(user);
     const nextPair = this.tokenService.issueTokenPair({
-      userId: userView.id,
-      email: userView.email,
-      roles: userView.roles,
-      permissions: userView.permissions,
+      userId: userEntity.id,
+      email: userEntity.email,
+      roles: userEntity.roleNames,
+      permissions: userEntity.permissionCodes,
       familyId: storedToken.familyId,
     });
     const nextTokenHash = this.tokenService.hashToken(nextPair.refreshToken);
 
-    await this.unitOfWork.execute(async (tx) => {
-      await this.authRepository.revokeAndReplaceRefreshToken(storedToken.id, nextTokenHash, tx);
+    await this.unitOfWork.execute(async (manager) => {
+      await this.authRepository.revokeAndReplaceRefreshToken(
+        storedToken.id,
+        nextTokenHash,
+        manager,
+      );
       await this.authRepository.saveRefreshToken(
         {
-          userId: userView.id,
+          userId: userEntity.id,
           tokenHash: nextTokenHash,
           familyId: storedToken.familyId,
           expiresAt: nextPair.refreshTokenExpiresAt,
           ipAddress: meta.ipAddress,
           userAgent: meta.userAgent,
         },
-        tx,
+        manager,
       );
     });
 
     return {
-      user: userView,
+      user: authMapper.toResponseDto(userEntity),
       tokens: {
         accessToken: nextPair.accessToken,
         refreshToken: nextPair.refreshToken,
@@ -234,7 +221,7 @@ export class AuthService extends BaseService {
     };
   }
 
-  async logout(userId: string, input: LogoutInput): Promise<void> {
+  async logout(userId: string, input: LogoutRequestDto): Promise<void> {
     if (input.allSessions) {
       await this.authRepository.revokeAllUserTokens(userId);
       return;
@@ -246,39 +233,43 @@ export class AuthService extends BaseService {
     }
   }
 
-  async getProfile(userId: string): Promise<AuthUserView> {
-    const user = await this.authRepository.findUserByIdWithAccess(userId);
-    if (!user) {
+  async getProfile(userId: string): Promise<AuthUserResponseDto> {
+    const userEntity = await this.authRepository.findUserByIdWithAccess(userId);
+    if (!userEntity) {
       throw new NotFoundError('User not found');
     }
-    return this.mapUserToView(user);
+    return authMapper.toResponseDto(userEntity);
   }
 
-  async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
-    const user = await this.authRepository.findUserByIdWithAccess(userId);
-    if (!user) {
+  async changePassword(userId: string, input: ChangePasswordRequestDto): Promise<void> {
+    const userEntity = await this.authRepository.findUserByIdWithAccess(userId);
+    if (!userEntity) {
       throw new NotFoundError('User not found');
     }
 
-    const matches = await this.passwordHasher.verify(input.currentPassword, user.passwordHash);
+    const matches = await this.passwordHasher.verify(
+      input.currentPassword,
+      userEntity.passwordHash,
+    );
     if (!matches) {
       throw new UnauthorizedError('Current password is incorrect');
     }
 
     const newHash = await this.passwordHasher.hash(input.newPassword);
 
-    await this.unitOfWork.execute(async (tx) => {
-      await this.authRepository.updatePasswordHash(userId, newHash, tx);
-      await this.authRepository.revokeAllUserTokens(userId, tx);
-      await tx.auditLog.create({
-        data: {
+    await this.unitOfWork.execute(async (manager) => {
+      await this.authRepository.updatePasswordHash(userId, newHash, manager);
+      await this.authRepository.revokeAllUserTokens(userId, manager);
+      const auditRepo = manager.getRepository(AuditLogEntity);
+      await auditRepo.save(
+        auditRepo.create({
           actorId: userId,
           action: 'USER_PASSWORD_CHANGED',
           entityType: 'User',
           entityId: userId,
-          requestId: requestContext.getRequestId(),
-        },
-      });
+          requestId: requestContext.getRequestId() ?? null,
+        }),
+      );
     });
   }
 }

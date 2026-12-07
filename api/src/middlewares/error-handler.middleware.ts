@@ -1,11 +1,17 @@
-import { Prisma } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
+import { EntityNotFoundError, OptimisticLockVersionMismatchError, QueryFailedError } from 'typeorm';
 import { ZodError } from 'zod';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { AppError, ErrorCode } from '@/core/errors/app-error';
 import { NotFoundError } from '@/core/errors/http-errors';
 import { ApiResponse } from '@/core/http/api-response';
+
+interface PgDriverError {
+  code?: string;
+  detail?: string;
+  constraint?: string;
+}
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`));
@@ -46,21 +52,39 @@ export function errorHandlerMiddleware(
     return;
   }
 
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    if (err.code === 'P2002') {
+  if (err instanceof EntityNotFoundError) {
+    res.status(404).json(ApiResponse.error(ErrorCode.NOT_FOUND, 'Record not found'));
+    return;
+  }
+
+  if (err instanceof OptimisticLockVersionMismatchError) {
+    res
+      .status(409)
+      .json(
+        ApiResponse.error(
+          ErrorCode.CONFLICT,
+          'Resource was modified by another request. Refresh and retry.',
+        ),
+      );
+    return;
+  }
+
+  if (err instanceof QueryFailedError) {
+    const pgErr = err.driverError as PgDriverError | undefined;
+    if (pgErr?.code === '23505') {
       res.status(409).json(
         ApiResponse.error(ErrorCode.CONFLICT, 'Unique constraint violation', {
-          target: err.meta?.target,
+          constraint: pgErr.constraint,
         }),
       );
       return;
     }
-    if (err.code === 'P2025') {
-      res.status(404).json(ApiResponse.error(ErrorCode.NOT_FOUND, 'Record not found'));
+    if (pgErr?.code === '23503') {
+      res.status(400).json(ApiResponse.error(ErrorCode.BAD_REQUEST, 'Invalid reference relation'));
       return;
     }
-    if (err.code === 'P2003') {
-      res.status(400).json(ApiResponse.error(ErrorCode.BAD_REQUEST, 'Invalid reference relation'));
+    if (pgErr?.code === '23502') {
+      res.status(400).json(ApiResponse.error(ErrorCode.BAD_REQUEST, 'Missing required field'));
       return;
     }
   }

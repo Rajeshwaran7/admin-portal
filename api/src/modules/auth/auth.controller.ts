@@ -1,18 +1,17 @@
 import type { Request, Response } from 'express';
 import { BaseController } from '@/core/abstractions/base.controller';
-import { Autobind } from '@/core/decorators/autobind.decorator';
 import { UnauthorizedError } from '@/core/errors/http-errors';
-import type { AuthService } from './auth.service';
+import type { IAuthService } from './auth.interface';
 import type {
-  ChangePasswordInput,
-  LoginInput,
-  LogoutInput,
-  RefreshInput,
-  RegisterInput,
-} from './auth.types';
+  ChangePasswordRequestDto,
+  LoginRequestDto,
+  LogoutRequestDto,
+  RefreshTokenRequestDto,
+  RegisterRequestDto,
+} from './dto/auth.dto';
 
 export class AuthController extends BaseController {
-  constructor(private readonly authService: AuthService) {
+  constructor(private readonly authService: IAuthService) {
     super();
   }
 
@@ -23,43 +22,38 @@ export class AuthController extends BaseController {
     };
   }
 
-  @Autobind
   async register(req: Request, res: Response): Promise<void> {
     const result = await this.authService.register(
-      req.body as RegisterInput,
+      req.body as RegisterRequestDto,
       this.getRequestMetadata(req),
     );
     this.created(res, result, 'User registered successfully');
   }
 
-  @Autobind
   async login(req: Request, res: Response): Promise<void> {
     const result = await this.authService.login(
-      req.body as LoginInput,
+      req.body as LoginRequestDto,
       this.getRequestMetadata(req),
     );
     this.ok(res, result, 'Authenticated successfully');
   }
 
-  @Autobind
   async refresh(req: Request, res: Response): Promise<void> {
     const result = await this.authService.refreshTokens(
-      req.body as RefreshInput,
+      req.body as RefreshTokenRequestDto,
       this.getRequestMetadata(req),
     );
     this.ok(res, result, 'Tokens refreshed successfully');
   }
 
-  @Autobind
   async logout(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError();
     }
-    await this.authService.logout(req.user.id, req.body as LogoutInput);
+    await this.authService.logout(req.user.id, req.body as LogoutRequestDto);
     this.ok(res, null, 'Logged out successfully');
   }
 
-  @Autobind
   async me(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError();
@@ -68,12 +62,11 @@ export class AuthController extends BaseController {
     this.ok(res, profile);
   }
 
-  @Autobind
   async changePassword(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError();
     }
-    await this.authService.changePassword(req.user.id, req.body as ChangePasswordInput);
+    await this.authService.changePassword(req.user.id, req.body as ChangePasswordRequestDto);
     this.ok(res, null, 'Password updated and active sessions revoked');
   }
 }

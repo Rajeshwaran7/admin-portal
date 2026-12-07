@@ -4,8 +4,8 @@ import { createApp } from '@/app';
 import { createContainer } from '@/container';
 import { InMemoryCacheService } from '@/infrastructure/cache/memory.cache';
 import { InMemoryJobQueue } from '@/infrastructure/queue/memory.queue';
-import type { IAuthRepository } from '@/modules/auth/auth.repository';
-import type { IProductRepository } from '@/modules/products/product.repository';
+import type { IAuthRepository } from '@/modules/auth/auth.interface';
+import type { IProductRepository } from '@/modules/products/product.interface';
 
 function buildTestContainer(dbHealthy: boolean) {
   return createContainer({

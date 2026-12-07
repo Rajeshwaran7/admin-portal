@@ -1,73 +1,77 @@
-import type { Prisma } from '@prisma/client';
+import type {
+  DataSource,
+  DeepPartial,
+  EntityManager,
+  EntityTarget,
+  FindOptionsWhere,
+  ObjectLiteral,
+  Repository,
+} from 'typeorm';
 
-export type DbClient = Prisma.TransactionClient;
+export type DbClient = EntityManager;
 
-export interface IReadRepository<TEntity, TFilter = Record<string, unknown>> {
+export interface IReadRepository<TEntity extends ObjectLiteral> {
   findById(id: string, tx?: DbClient): Promise<TEntity | null>;
-  findOne(where: TFilter, tx?: DbClient): Promise<TEntity | null>;
-  count(where?: TFilter, tx?: DbClient): Promise<number>;
+  findOne(where: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<TEntity | null>;
+  count(where?: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<number>;
 }
 
-export interface IWriteRepository<TEntity, TCreateInput, TUpdateInput> {
-  create(data: TCreateInput, tx?: DbClient): Promise<TEntity>;
-  updateById(id: string, data: TUpdateInput, tx?: DbClient): Promise<TEntity>;
-  softDeleteById?(id: string, tx?: DbClient): Promise<void>;
-  deleteById?(id: string, tx?: DbClient): Promise<void>;
+export interface IWriteRepository<TEntity extends ObjectLiteral> {
+  create(data: DeepPartial<TEntity>, tx?: DbClient): Promise<TEntity>;
+  save(entity: TEntity, tx?: DbClient): Promise<TEntity>;
+  softDeleteById(id: string, tx?: DbClient): Promise<void>;
+  deleteById(id: string, tx?: DbClient): Promise<void>;
 }
 
-export interface IRepository<TEntity, TCreateInput, TUpdateInput, TFilter = Record<string, unknown>>
-  extends
-    IReadRepository<TEntity, TFilter>,
-    IWriteRepository<TEntity, TCreateInput, TUpdateInput> {}
-
-export interface PrismaDelegate<TEntity, TCreateInput, TUpdateInput, TWhere> {
-  findFirst(args: { where: TWhere }): Promise<TEntity | null>;
-  count(args: { where?: TWhere }): Promise<number>;
-  create(args: { data: TCreateInput }): Promise<TEntity>;
-  update(args: { where: { id: string }; data: TUpdateInput }): Promise<TEntity>;
-  delete(args: { where: { id: string } }): Promise<TEntity>;
-}
+export interface IRepository<TEntity extends ObjectLiteral>
+  extends IReadRepository<TEntity>, IWriteRepository<TEntity> {}
 
 /**
- * Generic repository base class providing consistent CRUD and transaction-aware
- * delegate resolution without duplicating boilerplate across domain repositories.
+ * Generic TypeORM repository base class providing transaction-aware
+ * Repository<T> resolution and reusable CRUD primitives.
  */
 export abstract class BaseRepository<
-  TEntity,
-  TCreateInput,
-  TUpdateInput,
-  TWhere extends Record<string, unknown> = Record<string, unknown>,
-> implements IRepository<TEntity, TCreateInput, TUpdateInput, TWhere> {
-  protected abstract getDelegate(
-    tx?: DbClient,
-  ): PrismaDelegate<TEntity, TCreateInput, TUpdateInput, TWhere>;
+  TEntity extends ObjectLiteral & { id: string },
+> implements IRepository<TEntity> {
+  protected constructor(
+    protected readonly dataSource: DataSource,
+    private readonly entityTarget: EntityTarget<TEntity>,
+  ) {}
+
+  protected getRepo(tx?: DbClient): Repository<TEntity> {
+    const manager = tx ?? this.dataSource.manager;
+    return manager.getRepository(this.entityTarget);
+  }
 
   async findById(id: string, tx?: DbClient): Promise<TEntity | null> {
-    return this.getDelegate(tx).findFirst({
-      where: { id } as unknown as TWhere,
+    return this.getRepo(tx).findOne({
+      where: { id } as FindOptionsWhere<TEntity>,
     });
   }
 
-  async findOne(where: TWhere, tx?: DbClient): Promise<TEntity | null> {
-    return this.getDelegate(tx).findFirst({ where });
+  async findOne(where: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<TEntity | null> {
+    return this.getRepo(tx).findOne({ where });
   }
 
-  async count(where?: TWhere, tx?: DbClient): Promise<number> {
-    return this.getDelegate(tx).count({ where });
+  async count(where?: FindOptionsWhere<TEntity>, tx?: DbClient): Promise<number> {
+    return this.getRepo(tx).count({ where });
   }
 
-  async create(data: TCreateInput, tx?: DbClient): Promise<TEntity> {
-    return this.getDelegate(tx).create({ data });
+  async create(data: DeepPartial<TEntity>, tx?: DbClient): Promise<TEntity> {
+    const repo = this.getRepo(tx);
+    const entity = repo.create(data);
+    return repo.save(entity);
   }
 
-  async updateById(id: string, data: TUpdateInput, tx?: DbClient): Promise<TEntity> {
-    return this.getDelegate(tx).update({
-      where: { id },
-      data,
-    });
+  async save(entity: TEntity, tx?: DbClient): Promise<TEntity> {
+    return this.getRepo(tx).save(entity);
+  }
+
+  async softDeleteById(id: string, tx?: DbClient): Promise<void> {
+    await this.getRepo(tx).softDelete(id);
   }
 
   async deleteById(id: string, tx?: DbClient): Promise<void> {
-    await this.getDelegate(tx).delete({ where: { id } });
+    await this.getRepo(tx).delete(id);
   }
 }
