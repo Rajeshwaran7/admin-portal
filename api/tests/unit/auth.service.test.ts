@@ -55,6 +55,7 @@ function createMocks() {
     findUserByIdWithAccess: vi.fn(),
     createUserWithDefaultRole: vi.fn(),
     updateLastLogin: vi.fn(),
+    incrementTokenVersion: vi.fn().mockResolvedValue(2),
     updatePasswordHash: vi.fn(),
     saveRefreshToken: vi.fn(),
     findRefreshTokenByHash: vi.fn(),

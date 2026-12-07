@@ -51,6 +51,7 @@ class InMemoryAuthRepo implements IAuthRepository {
     user.firstName = data.firstName;
     user.lastName = data.lastName;
     user.isActive = true;
+    user.tokenVersion = 1;
     user.lastLoginAt = null;
     user.version = 1;
     user.createdAt = new Date();
@@ -64,10 +65,18 @@ class InMemoryAuthRepo implements IAuthRepository {
 
   async updateLastLogin(): Promise<void> {}
 
+  async incrementTokenVersion(userId: number): Promise<number> {
+    const existing = this.users.get(userId);
+    if (!existing) return 1;
+    existing.tokenVersion = (existing.tokenVersion ?? 1) + 1;
+    return existing.tokenVersion;
+  }
+
   async updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
     const existing = this.users.get(userId);
     if (existing) {
       existing.passwordHash = passwordHash;
+      existing.tokenVersion = (existing.tokenVersion ?? 1) + 1;
     }
   }
 

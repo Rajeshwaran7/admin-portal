@@ -29,6 +29,12 @@ export function createProductRouter(
     asyncHandler((req, res) => controller.list(req, res)),
   );
 
+  router.get(
+    '/categories',
+    requirePermissions('products:read'),
+    asyncHandler((req, res) => controller.listCategories(req, res)),
+  );
+
   router.post(
     '/',
     requirePermissions('products:create'),

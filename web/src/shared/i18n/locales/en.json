@@ -1,0 +1,57 @@
+{
+  "app": {
+    "name": "Enterprise Portal",
+    "loading": "Loading...",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Confirm",
+    "search": "Search...",
+    "exportCsv": "Export CSV",
+    "noResults": "No results found",
+    "errorGeneric": "Something went wrong"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "users": "User Management",
+    "products": "Products",
+    "settings": "Settings"
+  },
+  "auth": {
+    "signInTitle": "Sign in to your account",
+    "signInSubtitle": "Enter your enterprise credentials to continue",
+    "email": "Email address",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "sessionExpired": "Your session expired. Please sign in again.",
+    "sessionRevokedUserDeleted": "Your account was deleted by an administrator and access has been revoked.",
+    "sessionRevokedUserDeactivated": "Your account was deactivated by an administrator. Contact support if you need access.",
+    "sessionRevokedGeneric": "Your session was terminated because your access changed. Please sign in again.",
+    "unauthorizedTitle": "Authentication Required",
+    "forbiddenTitle": "Access Denied",
+    "forbiddenDescription": "You do not have permission to view this resource."
+  },
+  "users": {
+    "title": "User Management",
+    "subtitle": "Manage user accounts, RBAC roles, and access status",
+    "createUser": "Add User",
+    "editUser": "Edit User",
+    "deleteUserTitle": "Delete User Account",
+    "deleteUserConfirm": "Are you sure you want to delete {{name}}? This soft-deletes the account and revokes access."
+  },
+  "products": {
+    "title": "Product Catalog",
+    "subtitle": "Manage enterprise products, categories, and SKU variants",
+    "createProduct": "Add Product"
+  },
+  "settings": {
+    "title": "Workspace Settings",
+    "subtitle": "Manage appearance, language preferences, and security",
+    "theme": "Theme",
+    "language": "Language"
+  }
+}

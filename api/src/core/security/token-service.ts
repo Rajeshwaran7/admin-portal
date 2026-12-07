@@ -9,6 +9,7 @@ export interface AccessTokenPayload {
   email: string;
   roles: string[];
   permissions: string[];
+  tv?: number;
   type: 'access';
 }
 
@@ -16,6 +17,7 @@ export interface RefreshTokenPayload {
   sub: number;
   jti: string;
   familyId: string;
+  tv?: number;
   type: 'refresh';
 }
 
@@ -34,6 +36,7 @@ export interface ITokenService {
     email: string;
     roles: string[];
     permissions: string[];
+    tokenVersion?: number;
     familyId?: string;
   }): TokenPair;
   verifyAccessToken(token: string): AccessTokenPayload;
@@ -47,16 +50,19 @@ export class JwtTokenService implements ITokenService {
     email: string;
     roles: string[];
     permissions: string[];
+    tokenVersion?: number;
     familyId?: string;
   }): TokenPair {
     const familyId = params.familyId ?? crypto.randomUUID();
     const refreshTokenId = crypto.randomUUID();
+    const tokenVersion = params.tokenVersion ?? 1;
 
     const accessPayload: AccessTokenPayload = {
       sub: params.userId,
       email: params.email,
       roles: params.roles,
       permissions: params.permissions,
+      tv: tokenVersion,
       type: 'access',
     };
 
@@ -64,6 +70,7 @@ export class JwtTokenService implements ITokenService {
       sub: params.userId,
       jti: refreshTokenId,
       familyId,
+      tv: tokenVersion,
       type: 'refresh',
     };
 

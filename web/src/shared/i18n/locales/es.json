@@ -1,0 +1,57 @@
+{
+  "app": {
+    "name": "Portal Empresarial",
+    "loading": "Cargando...",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "create": "Crear",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "confirm": "Confirmar",
+    "search": "Buscar...",
+    "exportCsv": "Exportar CSV",
+    "noResults": "No se encontraron resultados",
+    "errorGeneric": "Algo salió mal"
+  },
+  "nav": {
+    "dashboard": "Panel",
+    "users": "Gestión de Usuarios",
+    "products": "Productos",
+    "settings": "Configuración"
+  },
+  "auth": {
+    "signInTitle": "Inicia sesión en tu cuenta",
+    "signInSubtitle": "Ingresa tus credenciales empresariales para continuar",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión",
+    "signOut": "Cerrar sesión",
+    "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo.",
+    "sessionRevokedUserDeleted": "Tu cuenta fue eliminada por un administrador y se revocó el acceso.",
+    "sessionRevokedUserDeactivated": "Tu cuenta fue desactivada por un administrador.",
+    "sessionRevokedGeneric": "Tu sesión finalizó porque cambió tu acceso. Inicia sesión de nuevo.",
+    "unauthorizedTitle": "Autenticación requerida",
+    "forbiddenTitle": "Acceso denegado",
+    "forbiddenDescription": "No tienes permisos para ver este recurso."
+  },
+  "users": {
+    "title": "Gestión de Usuarios",
+    "subtitle": "Administra cuentas, roles RBAC y estado de acceso",
+    "createUser": "Agregar Usuario",
+    "editUser": "Editar Usuario",
+    "deleteUserTitle": "Eliminar Cuenta",
+    "deleteUserConfirm": "¿Seguro que deseas eliminar a {{name}}?"
+  },
+  "products": {
+    "title": "Catálogo de Productos",
+    "subtitle": "Administra productos empresariales, categorías y variantes SKU",
+    "createProduct": "Agregar Producto"
+  },
+  "settings": {
+    "title": "Configuración",
+    "subtitle": "Administra apariencia, idioma y seguridad",
+    "theme": "Tema",
+    "language": "Idioma"
+  }
+}

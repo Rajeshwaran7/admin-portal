@@ -29,6 +29,7 @@ export interface IAuthRepository {
     tx?: DbClient,
   ): Promise<UserEntity>;
   updateLastLogin(userId: number, tx?: DbClient): Promise<void>;
+  incrementTokenVersion(userId: number, tx?: DbClient): Promise<number>;
   updatePasswordHash(userId: number, passwordHash: string, tx?: DbClient): Promise<void>;
   saveRefreshToken(data: SaveRefreshTokenInput, tx?: DbClient): Promise<RefreshTokenEntity>;
   findRefreshTokenByHash(tokenHash: string, tx?: DbClient): Promise<RefreshTokenEntity | null>;

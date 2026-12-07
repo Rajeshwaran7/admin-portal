@@ -15,6 +15,7 @@ import { requestLoggerMiddleware } from '@/middlewares/request-logger.middleware
 import { createAuthRouter } from '@/modules/auth/auth.routes';
 import { createHealthRouter } from '@/modules/health/health.routes';
 import { createProductRouter } from '@/modules/products/product.routes';
+import { createUserRouter } from '@/modules/users/user.routes';
 
 export function createApp(container: AppContainer): Express {
   const app = express();
@@ -70,7 +71,10 @@ export function createApp(container: AppContainer): Express {
   });
 
   // Versioned API v1 routes
-  const authMiddleware = createAuthMiddleware(container.tokenService);
+  const authMiddleware = createAuthMiddleware(
+    container.tokenService,
+    container.sessionRevocationService,
+  );
   const idempotencyMiddleware = createIdempotencyMiddleware(container.cacheService);
 
   app.use(
@@ -81,6 +85,11 @@ export function createApp(container: AppContainer): Express {
   app.use(
     `${env.API_PREFIX}/v1/products`,
     createProductRouter(container.productController, authMiddleware, idempotencyMiddleware),
+  );
+
+  app.use(
+    `${env.API_PREFIX}/v1/users`,
+    createUserRouter(container.userController, authMiddleware, idempotencyMiddleware),
   );
 
   // Centralized 404 and Error Handling

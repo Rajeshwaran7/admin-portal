@@ -15,6 +15,11 @@ export class ProductController extends BaseController {
     super();
   }
 
+  async listCategories(_req: Request, res: Response): Promise<void> {
+    const categories = await this.productService.listCategories();
+    this.ok(res, categories);
+  }
+
   async create(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new UnauthorizedError();
     const product = await this.productService.create(req.body as CreateProductDto, req.user.id);

@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+storybook-static
+playwright-report
+test-results
+.git
+.env.local
+.env.*.local
+*.log

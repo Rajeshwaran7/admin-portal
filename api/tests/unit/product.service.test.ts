@@ -69,6 +69,7 @@ function createProductMocks() {
     execute: vi.fn(async (work) => work({ getRepository: () => auditRepo })),
   };
   const repository: IProductRepository = {
+    listCategories: vi.fn().mockResolvedValue([]),
     categoryExists: vi.fn().mockResolvedValue(true),
     findActiveById: vi.fn(),
     findBySku: vi.fn(),

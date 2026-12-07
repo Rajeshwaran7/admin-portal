@@ -10,6 +10,7 @@ import type { IJobQueue } from '@/infrastructure/queue/queue.interface';
 import { AuditLogEntity } from '@/modules/audit/entities/audit-log.entity';
 import { normalizeSku } from '@/utils';
 import type {
+  CategorySummaryDto,
   CreateProductDto,
   CreateProductVariantDto,
   ProductQueryDto,
@@ -63,6 +64,11 @@ export class ProductService extends BaseService implements IProductService {
         operationName: 'enqueueProductSyncJob',
       },
     );
+  }
+
+  async listCategories(): Promise<CategorySummaryDto[]> {
+    const categories = await this.productRepository.listCategories();
+    return categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name }));
   }
 
   @LogExecution('ProductService.create')

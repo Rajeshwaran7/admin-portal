@@ -42,6 +42,10 @@ export class ProductRepository extends BaseRepository<ProductEntity> implements 
     return this.manager(tx).getRepository(ProductVariantEntity);
   }
 
+  async listCategories(tx?: DbClient): Promise<CategoryEntity[]> {
+    return this.categoryRepo(tx).find({ order: { name: 'ASC' } });
+  }
+
   async categoryExists(categoryId: number, tx?: DbClient): Promise<boolean> {
     const count = await this.categoryRepo(tx).count({ where: { id: categoryId } });
     return count > 0;

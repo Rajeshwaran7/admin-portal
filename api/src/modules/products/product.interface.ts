@@ -1,6 +1,7 @@
 import type { DbClient } from '@/core/abstractions/base.repository';
 import type { PaginatedResult } from '@/core/http/pagination';
 import type {
+  CategorySummaryDto,
   CreateProductDto,
   CreateProductVariantDto,
   ProductQueryDto,
@@ -10,10 +11,12 @@ import type {
   UpdateProductDto,
   UpdateProductVariantDto,
 } from './dto/product.dto';
+import type { CategoryEntity } from './entities/category.entity';
 import type { ProductVariantEntity } from './entities/product-variant.entity';
 import type { ProductEntity } from './entities/product.entity';
 
 export interface IProductRepository {
+  listCategories(tx?: DbClient): Promise<CategoryEntity[]>;
   categoryExists(categoryId: number, tx?: DbClient): Promise<boolean>;
   findActiveById(id: number, tx?: DbClient): Promise<ProductEntity | null>;
   findBySku(sku: string, tx?: DbClient): Promise<ProductEntity | null>;
@@ -45,6 +48,7 @@ export interface IProductRepository {
 }
 
 export interface IProductService {
+  listCategories(): Promise<CategorySummaryDto[]>;
   create(input: CreateProductDto, actorId: number): Promise<ProductResponseDto>;
   list(query: ProductQueryDto): Promise<PaginatedResult<ProductSummaryDto>>;
   getById(id: number): Promise<ProductResponseDto>;

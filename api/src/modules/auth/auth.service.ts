@@ -3,6 +3,7 @@ import { BaseService } from '@/core/abstractions/base.service';
 import { requestContext } from '@/core/context/request-context';
 import { ConflictError, NotFoundError, UnauthorizedError } from '@/core/errors/http-errors';
 import type { IPasswordHasher } from '@/core/security/password-hasher';
+import type { ISessionRevocationService } from '@/core/security/session-revocation.service';
 import type { ITokenService } from '@/core/security/token-service';
 import type { IUnitOfWork } from '@/infrastructure/database/unit-of-work';
 import { AuditLogEntity } from '@/modules/audit/entities/audit-log.entity';
@@ -26,6 +27,7 @@ export class AuthService extends BaseService implements IAuthService {
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
     private readonly unitOfWork: IUnitOfWork,
+    private readonly sessionRevocationService?: ISessionRevocationService,
   ) {
     super('AuthService');
   }
@@ -56,6 +58,7 @@ export class AuthService extends BaseService implements IAuthService {
         email: userEntity.email,
         roles: userEntity.roleNames,
         permissions: userEntity.permissionCodes,
+        tokenVersion: userEntity.tokenVersion ?? 1,
         familyId,
       });
 
@@ -94,6 +97,12 @@ export class AuthService extends BaseService implements IAuthService {
       };
     });
 
+    await this.sessionRevocationService?.syncUserState(userDto.id, {
+      isActive: userDto.isActive,
+      deleted: false,
+      tokenVersion: 1,
+    });
+
     this.log.info({ userId: userDto.id }, 'User registered');
     return { user: userDto, tokens };
   }
@@ -115,12 +124,14 @@ export class AuthService extends BaseService implements IAuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
+    const tokenVersion = userEntity.tokenVersion ?? 1;
     const familyId = crypto.randomUUID();
     const tokenPair = this.tokenService.issueTokenPair({
       userId: userEntity.id,
       email: userEntity.email,
       roles: userEntity.roleNames,
       permissions: userEntity.permissionCodes,
+      tokenVersion,
       familyId,
     });
 
@@ -139,7 +150,14 @@ export class AuthService extends BaseService implements IAuthService {
       );
     });
 
+    await this.sessionRevocationService?.syncUserState(userEntity.id, {
+      isActive: userEntity.isActive,
+      deleted: false,
+      tokenVersion,
+    });
+
     this.log.info({ userId: userEntity.id }, 'User authenticated');
+
     return {
       user: authMapper.toResponseDto(userEntity),
       tokens: {
@@ -182,11 +200,17 @@ export class AuthService extends BaseService implements IAuthService {
     }
     userEntity.ensureActive();
 
+    const currentTokenVersion = userEntity.tokenVersion ?? 1;
+    if ((decoded.tv ?? 1) !== currentTokenVersion) {
+      throw new UnauthorizedError('Refresh token has been revoked');
+    }
+
     const nextPair = this.tokenService.issueTokenPair({
       userId: userEntity.id,
       email: userEntity.email,
       roles: userEntity.roleNames,
       permissions: userEntity.permissionCodes,
+      tokenVersion: currentTokenVersion,
       familyId: storedToken.familyId,
     });
     const nextTokenHash = this.tokenService.hashToken(nextPair.refreshToken);
@@ -210,6 +234,12 @@ export class AuthService extends BaseService implements IAuthService {
       );
     });
 
+    await this.sessionRevocationService?.syncUserState(userEntity.id, {
+      isActive: userEntity.isActive,
+      deleted: false,
+      tokenVersion: currentTokenVersion,
+    });
+
     return {
       user: authMapper.toResponseDto(userEntity),
       tokens: {
@@ -224,6 +254,12 @@ export class AuthService extends BaseService implements IAuthService {
   async logout(userId: number, input: LogoutRequestDto): Promise<void> {
     if (input.allSessions) {
       await this.authRepository.revokeAllUserTokens(userId);
+      const nextTokenVersion = await this.authRepository.incrementTokenVersion(userId);
+      await this.sessionRevocationService?.revokeUserAccess(userId, 'ALL_SESSIONS_REVOKED', {
+        isActive: true,
+        deleted: false,
+        tokenVersion: nextTokenVersion,
+      });
       return;
     }
 
@@ -256,6 +292,7 @@ export class AuthService extends BaseService implements IAuthService {
     }
 
     const newHash = await this.passwordHasher.hash(input.newPassword);
+    const nextTokenVersion = (userEntity.tokenVersion ?? 1) + 1;
 
     await this.unitOfWork.execute(async (manager) => {
       await this.authRepository.updatePasswordHash(userId, newHash, manager);
@@ -270,6 +307,12 @@ export class AuthService extends BaseService implements IAuthService {
           requestId: requestContext.getRequestId() ?? null,
         }),
       );
+    });
+
+    await this.sessionRevocationService?.revokeUserAccess(userId, 'PASSWORD_CHANGED', {
+      isActive: userEntity.isActive,
+      deleted: false,
+      tokenVersion: nextTokenVersion,
     });
   }
 }

@@ -71,8 +71,16 @@ export class AuthRepository implements IAuthRepository {
     await this.userRepo(tx).update({ id: userId }, { lastLoginAt: new Date() });
   }
 
+  async incrementTokenVersion(userId: number, tx?: DbClient): Promise<number> {
+    const repo = this.userRepo(tx);
+    await repo.increment({ id: userId }, 'tokenVersion', 1);
+    const updated = await repo.findOne({ where: { id: userId }, withDeleted: true });
+    return updated?.tokenVersion ?? 1;
+  }
+
   async updatePasswordHash(userId: number, passwordHash: string, tx?: DbClient): Promise<void> {
     await this.userRepo(tx).increment({ id: userId }, 'version', 1);
+    await this.userRepo(tx).increment({ id: userId }, 'tokenVersion', 1);
     await this.userRepo(tx).update({ id: userId }, { passwordHash });
   }
 

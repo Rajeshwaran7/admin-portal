@@ -58,5 +58,16 @@ export function createAuthRouter(
     asyncHandler((req, res) => controller.changePassword(req, res)),
   );
 
+  router.post(
+    '/stream-ticket',
+    authMiddleware,
+    asyncHandler((req, res) => controller.streamTicket(req, res)),
+  );
+
+  router.get(
+    '/events',
+    asyncHandler((req, res) => controller.events(req, res)),
+  );
+
   return router;
 }

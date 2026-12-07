@@ -27,6 +27,14 @@ class InMemoryProductRepo implements IProductRepository {
   private nextProductId = 1;
   private nextVariantId = 1;
 
+  async listCategories(): Promise<CategoryEntity[]> {
+    const c = new CategoryEntity();
+    c.id = CATEGORY_ID;
+    c.slug = 'networking';
+    c.name = 'Networking';
+    return [c];
+  }
+
   async categoryExists(categoryId: number): Promise<boolean> {
     return categoryId === CATEGORY_ID;
   }
