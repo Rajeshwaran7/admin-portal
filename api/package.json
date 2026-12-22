@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "argon2": "^0.43.0",
-    "bullmq": "^5.58.0",
+    "bullmq": "^6.9.0",
     "compression": "^1.8.0",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
